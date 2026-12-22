@@ -3,13 +3,16 @@
 //  Tarjuman app
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
-//import SwiftUI
+//
+import SwiftUI
 
-struct ChooseAvatarView: View {
+struct PlayerView: View {
+    let text: String
+
     var body: some View {
         ZStack {
             Color.appBackground.ignoresSafeArea()
-            Text("اختر الشخصية")
+            Text(text)
         }
     }
 }

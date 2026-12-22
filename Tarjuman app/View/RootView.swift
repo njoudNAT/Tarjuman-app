@@ -8,22 +8,37 @@ import SwiftUI
 
 struct RootView: View {
     @State private var router = Router()
+    @State private var showSplash = true
 
     var body: some View {
-        NavigationStack(path: $router.path) {
-            SplashView()
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .chooseAvatar:     ChooseAvatarView()
-                    case .translate:        TranslateView()
-                    case .camera:           CameraView()
-                    case .history:          HistoryView()
-                    case .player(let text): PlayerView(text: text)
+        ZStack {
+            NavigationStack(path: $router.path) {
+                ChooseAvatarView()
+                    .navigationDestination(for: Route.self) { route in
+                        switch route {
+                        case .chooseAvatar:     ChooseAvatarView()
+                        case .translate:        TranslateView()
+                        case .camera:           CameraView()
+                        case .history:          HistoryView()
+                        case .player(let text): PlayerView(text: text)
+                        }
                     }
-                }
+            }
+
+            if showSplash {
+                SplashView()
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
         }
         .environment(router)
         .preferredColorScheme(.dark)
         .environment(\.layoutDirection, .rightToLeft)
+        .task {
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.easeInOut(duration: 0.6)) {
+                showSplash = false
+            }
+        }
     }
 }

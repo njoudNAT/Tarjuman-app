@@ -7,17 +7,23 @@
 import SwiftUI
 
 struct SplashView: View {
-    @Environment(Router.self) private var router
-
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            Text("ترجمان").font(.largeTitle.bold())
-        }
-        .navigationBarBackButtonHidden()
-        .task {
-            try? await Task.sleep(for: .seconds(2))
-            router.push(.chooseAvatar)
+            Color.appSplash.ignoresSafeArea()
+
+            VStack(spacing: 24) {
+                Image("logo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 140)
+
+                Text("ترجمان")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.primary)       
+            }
         }
     }
+}
+#Preview {
+    SplashView()
 }

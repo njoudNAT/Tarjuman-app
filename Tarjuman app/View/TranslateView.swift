@@ -3,7 +3,8 @@
 //  Tarjuman app
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
-//import SwiftUI
+//
+import SwiftUI
 
 struct TranslateView: View {
     var body: some View {
