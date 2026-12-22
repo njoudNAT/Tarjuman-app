@@ -12,19 +12,12 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VStack(spacing: 24) {
-                // بدلي الأيقونة بصورة الشعار من Assets
-                Image(systemName: "hand.raised.fill")
-                    .font(.system(size: 80))
-                    .foregroundStyle(Color.appBlue)
-                Text("ترجمان").font(.title.bold())
-            }
+            Text("ترجمان").font(.largeTitle.bold())
         }
+        .navigationBarBackButtonHidden()
         .task {
             try? await Task.sleep(for: .seconds(2))
             router.push(.chooseAvatar)
         }
     }
 }
-
-#Preview { SplashView().environment(Router()) }

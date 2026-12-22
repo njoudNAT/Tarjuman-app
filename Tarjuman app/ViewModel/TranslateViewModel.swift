@@ -13,12 +13,15 @@ final class TranslateViewModel {
     let maxCharacters = 500
 
     var counterText: String { "\(text.count) / \(maxCharacters)" }
+
     var canTranslate: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     func limitText() {
-        if text.count > maxCharacters { text = String(text.prefix(maxCharacters)) }
+        if text.count > maxCharacters {
+            text = String(text.prefix(maxCharacters))
+        }
     }
 
     func pasteFromClipboard() {

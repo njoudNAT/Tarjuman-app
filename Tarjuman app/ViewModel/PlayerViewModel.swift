@@ -16,8 +16,14 @@ final class PlayerViewModel {
     init(text: String) { self.text = text }
 
     func togglePlay() { isPlaying.toggle() }
+
     func restart() { progress = 0 }
+
     func cycleSpeed() {
-        speed = speed == 1 ? 1.5 : (speed == 1.5 ? 0.5 : 1)
+        switch speed {
+        case 1:   speed = 1.5
+        case 1.5: speed = 0.5
+        default:  speed = 1
+        }
     }
 }

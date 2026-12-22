@@ -12,7 +12,8 @@ final class CameraViewModel {
     var recognizedText = ""
 
     func toggleFlash() { isFlashOn.toggle() }
+
     func capture() {
-        // لاحقاً: التقاط الصورة وقراءة النص بـ Vision
+        // لاحقاً: التقاط الصورة وقراءة النص
     }
 }

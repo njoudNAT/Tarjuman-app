@@ -15,6 +15,7 @@ enum HistoryFilter: String, CaseIterable, Identifiable {
 @Observable
 final class HistoryViewModel {
     var filter: HistoryFilter = .all
+
     var items: [HistoryItem] = [
         HistoryItem(text: "مرحبًا، اسمي نجود", source: "صورة", avatarName: "هند", day: "اليوم", isFavorite: true),
         HistoryItem(text: "أين أقرب مستشفى؟", source: "نص", avatarName: "هند", day: "اليوم", isFavorite: false),

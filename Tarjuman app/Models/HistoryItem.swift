@@ -9,7 +9,7 @@ import Foundation
 struct HistoryItem: Identifiable, Hashable {
     let id = UUID()
     let text: String
-    let source: String      // نص / صورة
+    let source: String
     let avatarName: String
     let day: String
     var isFavorite: Bool

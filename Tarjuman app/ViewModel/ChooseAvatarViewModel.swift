@@ -13,6 +13,8 @@ final class ChooseAvatarViewModel {
         Avatar(name: "فهد", subtitle: "شخصية رجل", imageName: "fahd")
     ]
     var selected: Avatar?
+
     var canContinue: Bool { selected != nil }
+
     func select(_ avatar: Avatar) { selected = avatar }
 }
