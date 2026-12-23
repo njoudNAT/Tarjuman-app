@@ -8,6 +8,10 @@
 //  TranslateView.swift
 //  Tarjuman app
 //
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
 import SwiftUI
 import PhotosUI
 
@@ -16,7 +20,9 @@ struct TranslateView: View {
     @State private var viewModel = TranslateViewModel()
     @State private var showPhotoLibrary = false
     @State private var photoItem: PhotosPickerItem?
-    @State private var pickedImage: UIImage?
+    @State private var attachment: Data?
+    @State private var isReading = false
+    @State private var noTextFound = false
     @FocusState private var isTyping: Bool
 
     // صورة الشخصية المختارة، تتغير لما تخلص صفحة الاختيار
@@ -32,12 +38,9 @@ struct TranslateView: View {
                 topBar
                     .padding(.horizontal, 20)
 
-                VStack(spacing: 4) {
-                    textCard
-                    imageCard
-                }
-                .padding(.horizontal, 32)
-                .padding(.top, 48)
+                textCard
+                    .padding(.horizontal, 32)
+                    .padding(.top, 72)
 
                 Spacer(minLength: 16)
 
@@ -49,6 +52,11 @@ struct TranslateView: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .photosPicker(isPresented: $showPhotoLibrary, selection: $photoItem, matching: .images)
         .task(id: photoItem) { await loadPhoto() }
+        .onAppear {
+            guard let photo = router.capturedPhoto else { return }
+            router.capturedPhoto = nil
+            Task { await attach(photo) }
+        }
     }
 
     // MARK: - الأزرار العلوية
@@ -86,61 +94,101 @@ struct TranslateView: View {
     // MARK: - مربع النص
 
     private var textCard: some View {
-        TextField("أدخل النص", text: $viewModel.text, axis: .vertical)
-            .focused($isTyping)
-            .lineLimit(5)
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .overlay(alignment: .bottomTrailing) {
-                Text(viewModel.counterText)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .padding(12)
+        VStack(alignment: .leading, spacing: 12) {
+            if let attachment {
+                attachmentCard(attachment)
             }
-            .frame(height: 160)
-            .background(Color.appSurface, in: cardShape(top: 16, bottom: 4))
-            .contentShape(Rectangle())
-            .onTapGesture { isTyping = true }
-            .onChange(of: viewModel.text) { viewModel.limitText() }
+
+            TextField("أدخل النص", text: $viewModel.text, axis: .vertical)
+                .focused($isTyping)
+                .lineLimit(attachment == nil ? 9 : 5)
+
+            if isReading {
+                ProgressView("نقرأ النص...")
+                    .font(.caption)
+            } else if noTextFound {
+                Text("ما لقينا نص في الصورة")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .padding(.bottom, 48)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 290)
+        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 12))
+        .contentShape(Rectangle())
+        .onTapGesture { isTyping = true }
+        .overlay(alignment: .bottomTrailing) {
+            Text(viewModel.counterText)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .environment(\.layoutDirection, .leftToRight)
+                .padding(12)
+        }
+        .overlay(alignment: .bottomLeading) {
+            addButton
+                .padding(8)
+        }
+        .onChange(of: viewModel.text) { viewModel.limitText() }
     }
 
-    // MARK: - مربع رفع الصورة
+    // MARK: - زر الإضافة
 
-    private var imageCard: some View {
-        VStack(spacing: 14) {
-            if let pickedImage {
-                Image(uiImage: pickedImage)
+    private var addButton: some View {
+        Menu {
+            Button("مكتبة الصور", systemImage: "photo.on.rectangle") {
+                showPhotoLibrary = true
+            }
+            Button("التقاط صورة", systemImage: "camera") {
+                router.push(.camera)
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.title.weight(.semibold))
+                .foregroundStyle(Color.appYellow)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .tint(.white)
+        .accessibilityLabel("إضافة صورة")
+    }
+
+    // MARK: - بطاقة الصورة المرفقة
+
+    private func attachmentCard(_ data: Data) -> some View {
+        HStack(spacing: 10) {
+            if let image = UIImage(data: data) {
+                Image(uiImage: image)
                     .resizable()
-                    .scaledToFit()
-                    .frame(maxHeight: 80)
+                    .scaledToFill()
+                    .frame(width: 56, height: 56)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
-            } else {
-                Image(systemName: "arrow.up.to.line")
-                    .font(.title2)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("صورة مرفقة")
+                    .font(.subheadline)
+                Text(data.count.formatted(.byteCount(style: .file)))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Menu {
-                Button("مكتبة الصور", systemImage: "photo.on.rectangle") {
-                    showPhotoLibrary = true
-                }
-                Button("التقاط صورة", systemImage: "camera") {
-                    router.push(.camera)
-                }
+            Button {
+                attachment = nil
+                photoItem = nil
+                noTextFound = false
             } label: {
-                Text("رفع صورة")
-                    .font(.headline)
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 28)
-                    .padding(.vertical, 4)
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.glassProminent)
-            .tint(.appYellow)
+            .accessibilityLabel("حذف الصورة")
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 160)
-        .background(Color.appSurface, in: cardShape(top: 4, bottom: 16))
+        .padding(10)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
     }
 
     // MARK: - زر الترجمة
@@ -167,27 +215,38 @@ struct TranslateView: View {
 
     // MARK: - مساعدات
 
-    private func cardShape(top: CGFloat, bottom: CGFloat) -> UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: top,
-            bottomLeadingRadius: bottom,
-            bottomTrailingRadius: bottom,
-            topTrailingRadius: top
-        )
-    }
-
     private func loadPhoto() async {
         guard let data = try? await photoItem?.loadTransferable(type: Data.self) else { return }
-        pickedImage = UIImage(data: data)
-        // لاحقاً: قراءة النص من الصورة وحطه في viewModel.text
+        await attach(data)
+    }
+
+    // يعرض الصورة ويضيف النص اللي فيها للمربع
+    private func attach(_ data: Data) async {
+        attachment = data
+        noTextFound = false
+        isReading = true
+        let found = await TextReader.read(data)
+        isReading = false
+
+        if found.isEmpty {
+            noTextFound = true
+        } else {
+            viewModel.text = viewModel.text.isEmpty ? found : viewModel.text + " " + found
+            viewModel.limitText()
+        }
     }
 }
 
 #Preview {
-    NavigationStack {
+    @Previewable @State var router = Router()
+
+    NavigationStack(path: $router.path) {
         TranslateView()
+            .navigationDestination(for: Route.self) { route in
+                if route == .camera { CameraView() }
+            }
     }
-    .environment(Router())
+    .environment(router)
     .environment(\.layoutDirection, .rightToLeft)
     .preferredColorScheme(.dark)
 }
