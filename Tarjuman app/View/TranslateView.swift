@@ -12,6 +12,10 @@
 //  TranslateView.swift
 //  Tarjuman app
 //
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
 import SwiftUI
 import PhotosUI
 
@@ -147,10 +151,10 @@ struct TranslateView: View {
             }
         } label: {
             Image(systemName: "plus")
-                .font(.title2)
-                .foregroundStyle(.black)
+                .font(.title.weight(.semibold))
+                .foregroundStyle(Color.appYellow)
                 .frame(width: 44, height: 44)
-                .glassEffect(.regular.tint(.appYellow).interactive(), in: .circle)
+                .contentShape(Rectangle())
         }
         .menuOrder(.fixed)
         .tint(.white)
