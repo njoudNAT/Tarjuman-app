@@ -26,19 +26,17 @@ struct RootView: View {
             }
 
             if showSplash {
-                SplashView()
-                    .transition(.opacity)
-                    .zIndex(1)
+                SplashView {
+                    withAnimation(.easeInOut(duration: 0.6)) { showSplash = false }
+                }
+                .transition(.opacity)
+                .zIndex(1)
             }
         }
         .environment(router)
         .preferredColorScheme(.dark)
         .environment(\.layoutDirection, .rightToLeft)
-        .task {
-            try? await Task.sleep(for: .seconds(2))
-            withAnimation(.easeInOut(duration: 0.6)) {
-                showSplash = false
-            }
-        }
+        
+        
     }
 }
