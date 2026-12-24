@@ -19,7 +19,7 @@ struct RootView: View {
                         case .chooseAvatar:     ChooseAvatarView()
                         case .translate:        TranslateView()
                         case .camera:           CameraView()
-                        case .history:          HistoryView()
+                        case .history:          FavoritesView()
                         case .player(let text): PlayerView(text: text)
                         }
                     }

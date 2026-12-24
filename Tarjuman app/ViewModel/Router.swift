@@ -27,6 +27,7 @@ enum Route: Hashable {
 @Observable
 final class Router {
     var path: [Route] = []
+    var source = "نص"
     var capturedPhoto: Data?   // الصورة اللي صورتها الكاميرا
 
     func push(_ route: Route) { path.append(route) }

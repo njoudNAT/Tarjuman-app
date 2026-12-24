@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct MyApp: App {
@@ -14,5 +15,6 @@ struct MyApp: App {
                 .environment(\.locale, Locale(identifier: "ar"))
                 .environment(\.layoutDirection, .rightToLeft)
         }
+        .modelContainer(for: FavoriteItem.self)
     }
 }

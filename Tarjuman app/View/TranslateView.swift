@@ -93,7 +93,7 @@ struct TranslateView: View {
             Button {
                 router.push(.history)
             } label: {
-                Image(systemName: "clock")
+                Image(systemName: "star")
                     .font(.title3)
                     .frame(width: 32, height: 32)
             }
@@ -246,6 +246,7 @@ struct TranslateView: View {
             if viewModel.canTranslate {
                 isTyping = false
                 router.push(.player(viewModel.text))
+                router.source = attachment == nil ? "نص" : "صورة"
             } else {
                 isTyping = true
             }
