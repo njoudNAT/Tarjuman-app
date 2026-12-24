@@ -5,14 +5,115 @@
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
 import SwiftUI
+import SwiftData
 
 struct PlayerView: View {
-    let text: String
+    @Environment(Router.self) private var router
+    @Environment(\.modelContext) private var context
+    @Query private var favorites: [FavoriteItem]
+    @State private var viewModel: PlayerViewModel
+
+    init(text: String) {
+        _viewModel = State(initialValue: PlayerViewModel(text: text))
+    }
+
+    private var saved: FavoriteItem? { favorites.first { $0.text == viewModel.text } }
 
     var body: some View {
-        ZStack {
-            Color.appBackground.ignoresSafeArea()
-            Text(text)
+        VStack(spacing: 16) {
+            HStack {
+                circleButton("chevron.backward") { router.pop() }
+                Spacer()
+                circleButton(saved == nil ? "star" : "star.fill") { toggleFavorite() }
+            }
+
+            SignAvatarView(avatarImage: "hind", step: viewModel.step,
+                           isPlaying: viewModel.isPlaying, speed: viewModel.speed)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+
+            Slider(value: Binding(get: { viewModel.progress }, set: { viewModel.progress = $0 }))
+                .tint(.appBlue)
+
+            HStack(spacing: 32) {
+                Button("\(viewModel.speed.formatted())×") { viewModel.cycleSpeed() }
+                Button { viewModel.togglePlay() } label: {
+                    Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
+                        .foregroundStyle(.black)
+                        .frame(width: 48, height: 48)
+                        .background(Color.appYellow, in: Circle())
+                }
+                Button { viewModel.restart() } label: { Image(systemName: "repeat") }
+            }
+            .font(.headline)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 8)
+            .glassEffect(.regular.interactive())
+
+            captions
+        }
+        .padding(20)
+        .background(Color.appSplash.ignoresSafeArea())
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .task { await viewModel.run() }
+    }
+
+    // الكلمة الحالية وحروفها
+    private var captions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(Array(viewModel.words.enumerated()), id: \.offset) { index, word in
+                        chip(word, active: index == viewModel.step?.wordIndex)
+                    }
+                }
+            }
+            if !viewModel.letters.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(Array(viewModel.letters.enumerated()), id: \.offset) { index, letter in
+                            chip(letter, active: index == viewModel.step?.letterIndex)
+                        }
+                    }
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func chip(_ text: String, active: Bool) -> some View {
+        Text(text)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(active ? Color.appBlue : .clear, in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func circleButton(_ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.title3).frame(width: 32, height: 32)
+                .foregroundStyle(icon == "star.fill" ? Color.appYellow : .white)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+    }
+
+    private func toggleFavorite() {
+        if let saved {
+            context.delete(saved)
+        } else {
+            context.insert(FavoriteItem(text: viewModel.text, source: router.source, avatarName: "هند"))
         }
     }
+}
+
+#Preview {
+    PlayerView(text: "مرحبًا، اسمي نجود")
+        .environment(Router())
+        .modelContainer(for: FavoriteItem.self, inMemory: true)
+        .environment(\.layoutDirection, .rightToLeft)
+        .preferredColorScheme(.dark)
 }
