@@ -9,20 +9,27 @@ import SwiftUI
 struct RootView: View {
     @State private var router = Router()
     @State private var showSplash = true
+    @AppStorage("selectedAvatarName") private var selectedAvatarName = ""
 
     var body: some View {
         ZStack {
             NavigationStack(path: $router.path) {
-                TranslateView()
-                    .navigationDestination(for: Route.self) { route in
-                        switch route {
-                        case .chooseAvatar:     ChooseAvatarView()
-                        case .translate:        TranslateView()
-                        case .camera:           CameraView()
-                        case .history:          FavoritesView()
-                        case .player(let text): PlayerView(text: text)
-                        }
+                Group {
+                    if selectedAvatarName.isEmpty {
+                        ChooseAvatarView()
+                    } else {
+                        TranslateView()
                     }
+                }
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .chooseAvatar:     ChooseAvatarView()
+                    case .translate:        TranslateView()
+                    case .camera:           CameraView()
+                    case .history:          FavoritesView()
+                    case .player(let text): PlayerView(text: text)
+                    }
+                }
             }
 
             if showSplash {
@@ -36,7 +43,5 @@ struct RootView: View {
         .environment(router)
         .preferredColorScheme(.dark)
         .environment(\.layoutDirection, .rightToLeft)
-        
-        
     }
 }
