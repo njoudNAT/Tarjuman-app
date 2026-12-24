@@ -13,7 +13,7 @@ struct RootView: View {
     var body: some View {
         ZStack {
             NavigationStack(path: $router.path) {
-                ChooseAvatarView()
+                TranslateView()
                     .navigationDestination(for: Route.self) { route in
                         switch route {
                         case .chooseAvatar:     ChooseAvatarView()

@@ -12,6 +12,14 @@
 //  TranslateView.swift
 //  Tarjuman app
 //
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
 import SwiftUI
 import PhotosUI
 
@@ -23,6 +31,7 @@ struct TranslateView: View {
     @State private var attachment: Data?
     @State private var isReading = false
     @State private var noTextFound = false
+    @State private var showMenu = false
     @FocusState private var isTyping: Bool
 
     // صورة الشخصية المختارة، تتغير لما تخلص صفحة الاختيار
@@ -32,7 +41,10 @@ struct TranslateView: View {
         ZStack {
             Color.appSplash
                 .ignoresSafeArea()
-                .onTapGesture { isTyping = false }
+                .onTapGesture {
+                    isTyping = false
+                    withAnimation { showMenu = false }
+                }
 
             VStack(spacing: 0) {
                 topBar
@@ -132,19 +144,22 @@ struct TranslateView: View {
             addButton
                 .padding(8)
         }
+        .overlay(alignment: .bottomLeading) {
+            if showMenu {
+                addMenu
+                    .offset(y: 60)
+                    .transition(.scale(scale: 0.3, anchor: .topLeading).combined(with: .opacity))
+            }
+        }
         .onChange(of: viewModel.text) { viewModel.limitText() }
     }
 
     // MARK: - زر الإضافة
 
     private var addButton: some View {
-        Menu {
-            Button("مكتبة الصور", systemImage: "photo.on.rectangle") {
-                showPhotoLibrary = true
-            }
-            Button("التقاط صورة", systemImage: "camera") {
-                router.push(.camera)
-            }
+        Button {
+            isTyping = false
+            withAnimation(.spring(duration: 0.3)) { showMenu.toggle() }
         } label: {
             Image(systemName: "plus")
                 .font(.title.weight(.semibold))
@@ -152,9 +167,42 @@ struct TranslateView: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .menuOrder(.fixed)
-        .tint(.white)
         .accessibilityLabel("إضافة صورة")
+    }
+
+    // قائمة خاصة عشان الأيقونات تبقى على اليمين دايمًا
+    private var addMenu: some View {
+        VStack(spacing: 0) {
+            menuRow("مكتبة الصور", icon: "photo.on.rectangle") {
+                showPhotoLibrary = true
+            }
+            menuRow("التقاط صورة", icon: "camera") {
+                router.push(.camera)
+            }
+        }
+        .padding(.vertical, 8)
+        .frame(width: 230)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28))
+    }
+
+    private func menuRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            showMenu = false
+            action()
+        } label: {
+            // مع اتجاه العربي: أول عنصر يطلع على اليمين
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .frame(width: 26)
+                Text(title)
+                Spacer()
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .frame(height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - بطاقة الصورة المرفقة
