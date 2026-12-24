@@ -12,10 +12,15 @@ struct PlayerView: View {
     @Environment(\.modelContext) private var context
     @Query private var favorites: [FavoriteItem]
     @State private var viewModel: PlayerViewModel
+    @AppStorage("selectedAvatarName") private var selectedAvatarName = "hind"
 
     init(text: String) {
         _viewModel = State(initialValue: PlayerViewModel(text: text))
     }
+
+    // الشخصية اللي اختارها المستخدم
+    private var avatarImage: String { selectedAvatarName.isEmpty ? "hind" : selectedAvatarName }
+    private var avatarArabicName: String { avatarImage == "fahd" ? "فهد" : "هند" }
 
     private var saved: FavoriteItem? { favorites.first { $0.text == viewModel.text } }
 
@@ -27,7 +32,7 @@ struct PlayerView: View {
                 circleButton(saved == nil ? "star" : "star.fill") { toggleFavorite() }
             }
 
-            SignAvatarView(avatarImage: "hind", step: viewModel.step,
+            SignAvatarView(avatarImage: avatarImage, step: viewModel.step,
                            isPlaying: viewModel.isPlaying, speed: viewModel.speed)
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 24))
@@ -105,7 +110,7 @@ struct PlayerView: View {
         if let saved {
             context.delete(saved)
         } else {
-            context.insert(FavoriteItem(text: viewModel.text, source: router.source, avatarName: "هند"))
+            context.insert(FavoriteItem(text: viewModel.text, source: router.source, avatarName: avatarArabicName))
         }
     }
 }

@@ -4,6 +4,12 @@
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
+//
+//  ChooseAvatarView.swift
+//  Tarjuman app
+//
+//  Created by Njoud Altalal on 13/07/1448 AH.
+//
 import SwiftUI
 
 struct ChooseAvatarView: View {
@@ -35,6 +41,8 @@ struct ChooseAvatarView: View {
                                             withAnimation(.easeInOut(duration: 0.25)) {
                                                 selectedAvatarName = avatar.imageName
                                             }
+                                            // إذا فتحتي الصفحة من زر الشخصية فوق، نرجع للصفحة اللي قبلها
+                                            if !router.path.isEmpty { router.pop() }
                                         }
                                     }
                                 }
@@ -45,6 +53,12 @@ struct ChooseAvatarView: View {
                         }
                         .padding(.horizontal, 20)
                         .padding(.top, 24)
+                        .onAppear {
+                            // نظلل الشخصية الحالية لما نفتح الصفحة للتعديل
+                            if let current = viewModel.avatars.first(where: { $0.imageName == selectedAvatarName }) {
+                                viewModel.select(current)
+                            }
+                        }
        
     }
 }

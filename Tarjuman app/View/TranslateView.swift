@@ -20,6 +20,28 @@
 //  TranslateView.swift
 //  Tarjuman app
 //
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
+//  Created by Njoud Altalal on 13/07/1448 AH.
+//
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
+//
+//  TranslateView.swift
+//  Tarjuman app
+//
 import SwiftUI
 import PhotosUI
 
@@ -34,8 +56,9 @@ struct TranslateView: View {
     @State private var showMenu = false
     @FocusState private var isTyping: Bool
 
-    // صورة الشخصية المختارة، تتغير لما تخلص صفحة الاختيار
-    var avatarImage = "hind"
+    // الشخصية المختارة، تتحدث تلقائيًا لما تختارين من صفحة الاختيار
+    @AppStorage("selectedAvatarName") private var selectedAvatarName = "hind"
+    private var avatarImage: String { selectedAvatarName.isEmpty ? "hind" : selectedAvatarName }
 
     var body: some View {
         ZStack {
