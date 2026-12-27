@@ -4,6 +4,7 @@
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
+
 import SwiftUI
 
 struct RootView: View {
@@ -23,25 +24,32 @@ struct RootView: View {
                 }
                 .navigationDestination(for: Route.self) { route in
                     switch route {
-                    case .chooseAvatar:     ChooseAvatarView()
-                    case .translate:        TranslateView()
-                    case .camera:           CameraView()
-                    case .history:          FavoritesView()
-                    case .player(let text): PlayerView(text: text)
+                    case .chooseAvatar:
+                        ChooseAvatarView()
+                    case .translate:
+                        TranslateView()
+                    case .camera:
+                        CameraView()
+                    case .history:
+                        FavoritesView()
+                    case .player(let text):
+                        PlayerView(text: text)
                     }
                 }
             }
 
             if showSplash {
                 SplashView {
-                    withAnimation(.easeInOut(duration: 0.6)) { showSplash = false }
+                    withAnimation(.easeInOut(duration: 0.6)) {
+                        showSplash = false
+                    }
                 }
                 .transition(.opacity)
                 .zIndex(1)
             }
         }
         .environment(router)
-        .preferredColorScheme(.dark)
+        .animation(.easeInOut(duration: 0.25), value: showSplash)
         .environment(\.layoutDirection, .rightToLeft)
     }
 }

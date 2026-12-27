@@ -4,6 +4,7 @@
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
+
 import SwiftUI
 
 struct CircleIconButton: View {
@@ -15,10 +16,14 @@ struct CircleIconButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(isAccent ? Color.black : Color.white)
+                .foregroundStyle(
+                    isAccent ? Color.black : Color.primary
+                )
                 .frame(width: 40, height: 40)
-                .background(isAccent ? Color.appYellow : Color.appSurface, in: Circle())
+                .background(
+                    isAccent ? Color.appYellow : Color.appSurface,
+                    in: Circle()
+                )
         }
     }
 }
-

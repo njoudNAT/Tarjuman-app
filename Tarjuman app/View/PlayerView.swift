@@ -10,6 +10,7 @@
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
+
 import SwiftUI
 import SwiftData
 
@@ -24,44 +25,76 @@ struct PlayerView: View {
         _viewModel = State(initialValue: PlayerViewModel(text: text))
     }
 
-    // الشخصية اللي اختارها المستخدم
-    private var avatarImage: String { selectedAvatarName.isEmpty ? "hind" : selectedAvatarName }
-    private var avatarArabicName: String { avatarImage == "fahd" ? "فهد" : "هند" }
+    private var avatarImage: String {
+        selectedAvatarName.isEmpty ? "hind" : selectedAvatarName
+    }
 
-    private var saved: FavoriteItem? { favorites.first { $0.text == viewModel.text } }
+    private var avatarArabicName: String {
+        avatarImage == "fahd" ? "فهد" : "هند"
+    }
+
+    private var saved: FavoriteItem? {
+        favorites.first { $0.text == viewModel.text }
+    }
 
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                circleButton("chevron.backward") { router.pop() }
+                circleButton("chevron.backward") {
+                    router.pop()
+                }
+
                 Spacer()
-                circleButton(saved == nil ? "star" : "star.fill") { toggleFavorite() }
+
+                circleButton(saved == nil ? "star" : "star.fill") {
+                    toggleFavorite()
+                }
             }
-            
+
             AvatarView(controller: viewModel.avatar)
-                .background(Color(red: 0.93, green: 0.91, blue: 0.98))
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .background(Color.appAvatarBackground)
+                .frame(
+                    minWidth: 0,
+                    maxWidth: .infinity,
+                    minHeight: 0,
+                    maxHeight: .infinity
+                )
                 .clipShape(RoundedRectangle(cornerRadius: 24))
-            
-            Slider(value: Binding(get: { viewModel.progress }, set: { viewModel.progress = $0 }))
-                .tint(.appBlue)
-            
+
+            Slider(
+                value: Binding(
+                    get: { viewModel.progress },
+                    set: { viewModel.progress = $0 }
+                )
+            )
+            .tint(.appBlue)
+
             HStack(spacing: 32) {
-                Button("\(viewModel.speed.formatted())×") { viewModel.cycleSpeed() }
-                Button { viewModel.togglePlay() } label: {
+                Button("\(viewModel.speed.formatted())×") {
+                    viewModel.cycleSpeed()
+                }
+
+                Button {
+                    viewModel.togglePlay()
+                } label: {
                     Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Color.black)
                         .frame(width: 48, height: 48)
                         .background(Color.appYellow, in: Circle())
                 }
-                Button { viewModel.restart() } label: { Image(systemName: "repeat") }
+
+                Button {
+                    viewModel.restart()
+                } label: {
+                    Image(systemName: "repeat")
+                }
             }
             .font(.headline)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 24)
             .padding(.vertical, 8)
             .glassEffect(.regular.interactive())
-            
+
             captions
         }
         .padding(20)
@@ -72,7 +105,6 @@ struct PlayerView: View {
         }
     }
 
-    // الكلمة الحالية وحروفها
     private var captions: some View {
         VStack(alignment: .leading, spacing: 10) {
             ScrollView(.horizontal) {
@@ -82,6 +114,7 @@ struct PlayerView: View {
                     }
                 }
             }
+
             if !viewModel.letters.isEmpty {
                 ScrollView(.horizontal) {
                     HStack {
@@ -95,20 +128,34 @@ struct PlayerView: View {
         .scrollIndicators(.hidden)
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 16))
+        .background(
+            Color.appSurface,
+            in: RoundedRectangle(cornerRadius: 16)
+        )
     }
 
     private func chip(_ text: String, active: Bool) -> some View {
         Text(text)
+            .foregroundStyle(active ? Color.white : Color.primary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(active ? Color.appBlue : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(
+                active ? Color.appBlue : Color.clear,
+                in: RoundedRectangle(cornerRadius: 6)
+            )
     }
 
-    private func circleButton(_ icon: String, action: @escaping () -> Void) -> some View {
+    private func circleButton(
+        _ icon: String,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.title3).frame(width: 32, height: 32)
-                .foregroundStyle(icon == "star.fill" ? Color.appYellow : .white)
+            Image(systemName: icon)
+                .font(.title3)
+                .frame(width: 32, height: 32)
+                .foregroundStyle(
+                    icon == "star.fill" ? Color.appYellow : Color.primary
+                )
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
@@ -118,7 +165,13 @@ struct PlayerView: View {
         if let saved {
             context.delete(saved)
         } else {
-            context.insert(FavoriteItem(text: viewModel.text, source: router.source, avatarName: avatarArabicName))
+            context.insert(
+                FavoriteItem(
+                    text: viewModel.text,
+                    source: router.source,
+                    avatarName: avatarArabicName
+                )
+            )
         }
     }
 }

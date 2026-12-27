@@ -5,43 +5,7 @@
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
 //
-//  TranslateView.swift
-//  Tarjuman app
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
-//  Created by Njoud Altalal on 13/07/1448 AH.
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
-//
-//  TranslateView.swift
-//  Tarjuman app
-//
+
 import SwiftUI
 import PhotosUI
 
@@ -220,7 +184,7 @@ struct TranslateView: View {
                 Text(title)
                 Spacer()
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 20)
             .frame(height: 44)
             .contentShape(Rectangle())
@@ -259,7 +223,7 @@ struct TranslateView: View {
             .accessibilityLabel("حذف الصورة")
         }
         .padding(10)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.appBackground, in: RoundedRectangle(cornerRadius: 14))
     }
 
     // MARK: - زر الترجمة
