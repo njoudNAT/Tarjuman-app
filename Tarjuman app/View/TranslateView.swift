@@ -10,19 +10,25 @@ import SwiftUI
 import PhotosUI
 
 struct TranslateView: View {
+
     @Environment(Router.self) private var router
     @State private var viewModel = TranslateViewModel()
+
     @State private var showPhotoLibrary = false
     @State private var photoItem: PhotosPickerItem?
     @State private var attachment: Data?
     @State private var isReading = false
     @State private var noTextFound = false
     @State private var showMenu = false
+
     @FocusState private var isTyping: Bool
 
-    // الشخصية المختارة، تتحدث تلقائيًا لما تختارين من صفحة الاختيار
-    @AppStorage("selectedAvatarName") private var selectedAvatarName = "hind"
-    private var avatarImage: String { selectedAvatarName.isEmpty ? "hind" : selectedAvatarName }
+    @AppStorage("selectedAvatarName")
+    private var selectedAvatarName = "hind"
+
+    private var avatarImage: String {
+        selectedAvatarName.isEmpty ? "hind" : selectedAvatarName
+    }
 
     var body: some View {
         ZStack {
@@ -30,10 +36,13 @@ struct TranslateView: View {
                 .ignoresSafeArea()
                 .onTapGesture {
                     isTyping = false
-                    withAnimation { showMenu = false }
+                    withAnimation {
+                        showMenu = false
+                    }
                 }
 
             VStack(spacing: 0) {
+
                 topBar
                     .padding(.horizontal, 20)
 
@@ -49,16 +58,26 @@ struct TranslateView: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
-        .photosPicker(isPresented: $showPhotoLibrary, selection: $photoItem, matching: .images)
-        .task(id: photoItem) { await loadPhoto() }
+        .photosPicker(
+            isPresented: $showPhotoLibrary,
+            selection: $photoItem,
+            matching: .images
+        )
+        .task(id: photoItem) {
+            await loadPhoto()
+        }
         .onAppear {
             guard let photo = router.capturedPhoto else { return }
+
             router.capturedPhoto = nil
-            Task { await attach(photo) }
+
+            Task {
+                await attach(photo)
+            }
         }
     }
 
-    // MARK: - الأزرار العلوية
+    // MARK: - Top Bar
 
     private var topBar: some View {
         HStack {
@@ -90,21 +109,43 @@ struct TranslateView: View {
         }
     }
 
-    // MARK: - مربع النص
+    // MARK: - Text Card
 
     private var textCard: some View {
         VStack(alignment: .leading, spacing: 12) {
+
             if let attachment {
                 attachmentCard(attachment)
             }
 
-            TextField("أدخل النص", text: $viewModel.text, axis: .vertical)
-                .focused($isTyping)
-                .lineLimit(attachment == nil ? 9 : 5)
+            // علامة التحذير الحمراء
+            if viewModel.showLanguageWarning {
+                HStack(spacing: 5) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(.red)
+                        .font(.caption)
+
+                    Text("العربية فقط")
+                        .foregroundStyle(.red)
+                        .font(.caption)
+                }
+            }
+
+            TextField(
+                "أدخل النص",
+                text: Binding(
+                    get: { viewModel.text },
+                    set: { viewModel.updateText($0) }
+                ),
+                axis: .vertical
+            )
+            .focused($isTyping)
+            .lineLimit(attachment == nil ? 9 : 5)
 
             if isReading {
                 ProgressView("نقرأ النص...")
                     .font(.caption)
+
             } else if noTextFound {
                 Text("ما لقينا نص في الصورة")
                     .font(.caption)
@@ -117,9 +158,14 @@ struct TranslateView: View {
         .padding(.bottom, 48)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: 290)
-        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: 12))
+        .background(
+            Color.appSurface,
+            in: RoundedRectangle(cornerRadius: 12)
+        )
         .contentShape(Rectangle())
-        .onTapGesture { isTyping = true }
+        .onTapGesture {
+            isTyping = true
+        }
         .overlay(alignment: .bottomTrailing) {
             Text(viewModel.counterText)
                 .font(.caption2)
@@ -135,18 +181,26 @@ struct TranslateView: View {
             if showMenu {
                 addMenu
                     .offset(y: 60)
-                    .transition(.scale(scale: 0.3, anchor: .topLeading).combined(with: .opacity))
+                    .transition(
+                        .scale(
+                            scale: 0.3,
+                            anchor: .topLeading
+                        )
+                        .combined(with: .opacity)
+                    )
             }
         }
-        .onChange(of: viewModel.text) { viewModel.limitText() }
     }
 
-    // MARK: - زر الإضافة
+    // MARK: - Add Button
 
     private var addButton: some View {
         Button {
             isTyping = false
-            withAnimation(.spring(duration: 0.3)) { showMenu.toggle() }
+
+            withAnimation(.spring(duration: 0.3)) {
+                showMenu.toggle()
+            }
         } label: {
             Image(systemName: "plus")
                 .font(.title.weight(.semibold))
@@ -157,12 +211,15 @@ struct TranslateView: View {
         .accessibilityLabel("إضافة صورة")
     }
 
-    // قائمة خاصة عشان الأيقونات تبقى على اليمين دايمًا
+    // MARK: - Add Menu
+
     private var addMenu: some View {
         VStack(spacing: 0) {
+
             menuRow("مكتبة الصور", icon: "photo.on.rectangle") {
                 showPhotoLibrary = true
             }
+
             menuRow("التقاط صورة", icon: "camera") {
                 router.push(.camera)
             }
@@ -172,19 +229,25 @@ struct TranslateView: View {
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28))
     }
 
-    private func menuRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+    private func menuRow(
+        _ title: String,
+        icon: String,
+        action: @escaping () -> Void
+    ) -> some View {
+
         Button {
             showMenu = false
             action()
         } label: {
-            // مع اتجاه العربي: أول عنصر يطلع على اليمين
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .frame(width: 26)
+
                 Text(title)
+
                 Spacer()
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(.white)
             .padding(.horizontal, 20)
             .frame(height: 44)
             .contentShape(Rectangle())
@@ -192,10 +255,11 @@ struct TranslateView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - بطاقة الصورة المرفقة
+    // MARK: - Attachment Card
 
     private func attachmentCard(_ data: Data) -> some View {
         HStack(spacing: 10) {
+
             if let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
@@ -207,6 +271,7 @@ struct TranslateView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("صورة مرفقة")
                     .font(.subheadline)
+
                 Text(data.count.formatted(.byteCount(style: .file)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -223,17 +288,22 @@ struct TranslateView: View {
             .accessibilityLabel("حذف الصورة")
         }
         .padding(10)
-        .background(Color.appBackground, in: RoundedRectangle(cornerRadius: 14))
+        .background(
+            .white.opacity(0.06),
+            in: RoundedRectangle(cornerRadius: 14)
+        )
     }
 
-    // MARK: - زر الترجمة
+    // MARK: - Translate Button
 
     private var translateButton: some View {
         Button {
             if viewModel.canTranslate {
                 isTyping = false
+
                 router.push(.player(viewModel.text))
                 router.source = attachment == nil ? "نص" : "صورة"
+
             } else {
                 isTyping = true
             }
@@ -249,26 +319,33 @@ struct TranslateView: View {
         .accessibilityLabel("ترجم")
     }
 
-    // MARK: - مساعدات
+    // MARK: - Photo Reading
 
     private func loadPhoto() async {
-        guard let data = try? await photoItem?.loadTransferable(type: Data.self) else { return }
+        guard let data = try? await photoItem?.loadTransferable(type: Data.self) else {
+            return
+        }
+
         await attach(data)
     }
 
-    // يعرض الصورة ويضيف النص اللي فيها للمربع
     private func attach(_ data: Data) async {
         attachment = data
         noTextFound = false
         isReading = true
+
         let found = await TextReader.read(data)
+
         isReading = false
 
-        if found.isEmpty {
+        if found.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             noTextFound = true
         } else {
-            viewModel.text = viewModel.text.isEmpty ? found : viewModel.text + " " + found
-            viewModel.limitText()
+            let combinedText = viewModel.text.isEmpty
+                ? found
+                : viewModel.text + " " + found
+
+            viewModel.updateText(combinedText)
         }
     }
 }
@@ -279,7 +356,9 @@ struct TranslateView: View {
     NavigationStack(path: $router.path) {
         TranslateView()
             .navigationDestination(for: Route.self) { route in
-                if route == .camera { CameraView() }
+                if route == .camera {
+                    CameraView()
+                }
             }
     }
     .environment(router)
