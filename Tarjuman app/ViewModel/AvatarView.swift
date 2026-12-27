@@ -8,6 +8,15 @@
 //  Files are served through a custom "tarjuman://" scheme, so the web page can load the
 //  character (.glb / .vrm) and the motion files (.json) without internet.
 //
+//
+//  AvatarView.swift
+//  Tarjuman
+//
+//  Shows the signing avatar inside the app.
+//  The 3D player (three.js) lives in the "AvatarWeb" folder of the app bundle and runs in a WKWebView.
+//  Files are served through a custom "tarjuman://" scheme, so the web page can load the
+//  character (.glb / .vrm) and the motion files (.json) without internet.
+//
 
 import SwiftUI
 import Combine
@@ -34,6 +43,7 @@ final class AvatarController: NSObject, ObservableObject, WKScriptMessageHandler
     var onStep: ((Int) -> Void)?           // index of the sign being shown now
     var onProgress: ((Double) -> Void)?    // 0...1
     var onEnded: (() -> Void)?
+    var onStarted: (() -> Void)?           // the player really started signing
 
     fileprivate weak var webView: WKWebView?
     private var pageReady = false
@@ -101,6 +111,7 @@ final class AvatarController: NSObject, ObservableObject, WKScriptMessageHandler
             flushWaiting()
         case "started":
             status = .playing
+            onStarted?()
         case "step":
             if let i = body["index"] as? Int { onStep?(i) }
         case "progress":

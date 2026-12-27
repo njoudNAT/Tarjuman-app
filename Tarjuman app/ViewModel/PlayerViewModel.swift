@@ -5,6 +5,13 @@
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //  3D avatar + on-device translation added.
 //
+//
+//  PlayerViewModel.swift
+//  Tarjuman app
+//
+//  Created by Njoud Altalal on 13/07/1448 AH.
+//  3D avatar + on-device translation added.
+//
 import Foundation
 import Observation
 
@@ -15,7 +22,7 @@ final class PlayerViewModel {
     let words: [String]          // caption chips (sentence / phrase / number / spelled word)
     let steps: [SignStep]        // one step per sign the avatar performs
     var isPlaying = false
-    var speed = 1.0
+    var speed = 0.5          // السرعة الافتراضية 0.5×، والمستخدم يغيرها بعدين
 
     let avatar = AvatarController()
     private let signIDs: [String]
@@ -31,11 +38,14 @@ final class PlayerViewModel {
 
         avatar.onStep = { [weak self] index in self?.currentStep = index }
         avatar.onProgress = { [weak self] value in self?.playerProgress = value }
+        // الزر يتحول لـ "يشتغل" فقط لما الأفاتار يبدأ فعلاً
+        avatar.onStarted = { [weak self] in self?.isPlaying = true }
         avatar.onEnded = { [weak self] in
             self?.isPlaying = false
             self?.playerProgress = 1
         }
         avatar.loadSequence(signIDs)
+        avatar.setSpeed(speed)
     }
 
     /// The slider reads and moves this.
@@ -65,18 +75,17 @@ final class PlayerViewModel {
     func togglePlay() {
         if isPlaying {
             avatar.pause()
+            isPlaying = false
         } else {
             if playerProgress >= 1 { playerProgress = 0 }
-            avatar.play()
+            avatar.play()          // isPlaying يصير true لما الأفاتار يبدأ فعلاً
         }
-        isPlaying.toggle()
     }
 
     func restart() {
         playerProgress = 0
         currentStep = 0
-        avatar.restart()
-        isPlaying = true
+        avatar.restart()           // isPlaying يصير true لما الأفاتار يبدأ فعلاً
     }
 
     func cycleSpeed() {
@@ -84,10 +93,4 @@ final class PlayerViewModel {
         avatar.setSpeed(speed)
     }
 
-    /// Starts signing as soon as the screen opens.
-    func run() async {
-        guard !steps.isEmpty, !isPlaying else { return }
-        avatar.play()
-        isPlaying = true
-    }
 }

@@ -4,6 +4,12 @@
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
+//
+//  PlayerView.swift
+//  Tarjuman app
+//
+//  Created by Njoud Altalal on 13/07/1448 AH.
+//
 import SwiftUI
 import SwiftData
 
@@ -63,7 +69,6 @@ struct PlayerView: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .task {
             viewModel.setAvatar(avatarImage)
-            await viewModel.run()
         }
     }
 
