@@ -1,17 +1,17 @@
 {
   "images" : [
     {
-      "filename" : "fahd.pdf",
+      "filename" : "Fahd.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "fahd@2x.pdf",
+      "filename" : "Fahd 1.png",
       "idiom" : "universal",
       "scale" : "2x"
     },
     {
-      "filename" : "fahd@3x.pdf",
+      "filename" : "Fahd 2.png",
       "idiom" : "universal",
       "scale" : "3x"
     }

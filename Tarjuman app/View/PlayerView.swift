@@ -31,15 +31,15 @@ struct PlayerView: View {
                 Spacer()
                 circleButton(saved == nil ? "star" : "star.fill") { toggleFavorite() }
             }
-
-            SignAvatarView(avatarImage: avatarImage, step: viewModel.step,
-                           isPlaying: viewModel.isPlaying, speed: viewModel.speed)
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-
+            
+            AvatarView(controller: viewModel.avatar)
+                .background(Color(red: 0.93, green: 0.91, blue: 0.98))
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+            
             Slider(value: Binding(get: { viewModel.progress }, set: { viewModel.progress = $0 }))
                 .tint(.appBlue)
-
+            
             HStack(spacing: 32) {
                 Button("\(viewModel.speed.formatted())×") { viewModel.cycleSpeed() }
                 Button { viewModel.togglePlay() } label: {
@@ -55,13 +55,16 @@ struct PlayerView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 8)
             .glassEffect(.regular.interactive())
-
+            
             captions
         }
         .padding(20)
         .background(Color.appSplash.ignoresSafeArea())
         .toolbarVisibility(.hidden, for: .navigationBar)
-        .task { await viewModel.run() }
+        .task {
+            viewModel.setAvatar(avatarImage)
+            await viewModel.run()
+        }
     }
 
     // الكلمة الحالية وحروفها

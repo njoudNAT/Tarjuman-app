@@ -1,17 +1,17 @@
 {
   "images" : [
     {
-      "filename" : "hind.pdf",
+      "filename" : "Hind.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "hind@2x.pdf",
+      "filename" : "Hind 1.png",
       "idiom" : "universal",
       "scale" : "2x"
     },
     {
-      "filename" : "hind@3x.pdf",
+      "filename" : "Hind 2.png",
       "idiom" : "universal",
       "scale" : "3x"
     }
