@@ -247,7 +247,7 @@ struct TranslateView: View {
 
                 Spacer()
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 20)
             .frame(height: 44)
             .contentShape(Rectangle())
