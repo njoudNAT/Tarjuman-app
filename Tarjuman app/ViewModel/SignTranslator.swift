@@ -5,11 +5,13 @@
 //  Text -> list of signs, on the phone (no internet). Same logic as text2sign.py:
 //  1. split the message into sentences
 //  2. numbers are signed digit by digit (never guessed)
-//  3. a sentence found in Isharah  -> its full sign
-//  4. all words found in our dictionary (greetings, numbers) -> those signs
-//  5. otherwise each word: dictionary sign if we have it, else finger-spelled letter by letter
+//  3. the whole sentence is a sign in the NEW dataset (tarjuman_dataset_Tala) -> that sign
+//  4. a sentence found in Isharah  -> its full sign
+//  5. words / phrases: NEW dataset first, then the old dictionary (greetings, numbers)
+//  6. otherwise each word: finger-spelled letter by letter
 //
 //  Data: AvatarWeb/signs/catalog.json (made by export_app_data.py)
+//
 //
 
 import Foundation
@@ -34,6 +36,7 @@ final class SignTranslator {
 
     private var letters: [String: String] = [:]     // "ب" -> id
     private var lex: [String: String] = [:]         // "سلام عليكم" / "5" -> id
+    private var words: [String: String] = [:]       // new dataset (checked before everything else)
     private var sentences: [(id: String, vec: [String: Double])] = []
     private var idf: [String: Double] = [:]
     private(set) var isLoaded = false
@@ -77,6 +80,12 @@ final class SignTranslator {
         let q = Self.norm(text)
         guard !q.isEmpty else { return }
 
+        // 0) the whole sentence is one sign in the new dataset ("حجز موعد", "السلام عليكم")
+        if let id = words[Self.key(text)] {
+            plan.items.append(.init(id: id, chip: plan.chips.count, letterIndex: nil, display: text))
+            plan.chips.append(text)
+            return
+        }
         // 1) whole sentence from Isharah
         if let best = bestSentence(q), best.1 >= 0.9 {
             plan.items.append(.init(id: best.0, chip: plan.chips.count, letterIndex: nil, display: text))
@@ -90,7 +99,7 @@ final class SignTranslator {
             var matched = false
             for n in stride(from: min(4, words.count - i), through: 1, by: -1) {
                 let key = words[i..<i + n].joined(separator: " ")
-                if let id = lex[key] {
+                if let id = self.words[key] ?? lex[key] {        // new dataset first        // new dataset first
                     plan.items.append(.init(id: id, chip: plan.chips.count, letterIndex: nil, display: key))
                     plan.chips.append(key)
                     i += n; matched = true; break
@@ -161,6 +170,7 @@ final class SignTranslator {
             switch e.type {
             case "letter": letters[Self.norm(e.text)] = e.id
             case "number", "phrase": lex[Self.key(e.text)] = e.id
+            case "word": words[Self.key(e.text)] = e.id
             case "sentence": sents.append((e.id, Self.ngrams(Self.norm(e.text))))
             default: break
             }

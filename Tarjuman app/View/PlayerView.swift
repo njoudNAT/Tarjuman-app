@@ -9,7 +9,7 @@
 //  Tarjuman app
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
-//
+
 
 import SwiftUI
 import SwiftData
@@ -51,7 +51,13 @@ struct PlayerView: View {
                 }
             }
 
-            AvatarView(controller: viewModel.avatar)
+            Group {
+                if avatarImage == "fahd" {
+                    AvatarView(controller: viewModel.avatar)
+                } else {
+                    NouraSignView(player: viewModel.noura)
+                }
+            }
                 .background(Color.appAvatarBackground)
                 .frame(
                     minWidth: 0,
@@ -110,10 +116,19 @@ struct PlayerView: View {
             ScrollView(.horizontal) {
                 HStack {
                     ForEach(Array(viewModel.words.enumerated()), id: \.offset) { index, word in
-                        chip(word, active: index == viewModel.step?.wordIndex)
+                        Button {
+                            viewModel.replayWord(index)
+                        } label: {
+                            chip(word, active: index == viewModel.step?.wordIndex, tappable: true)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
+
+            Text("اضغط على أي كلمة لإعادتها")
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
             if !viewModel.letters.isEmpty {
                 ScrollView(.horizontal) {
@@ -134,13 +149,13 @@ struct PlayerView: View {
         )
     }
 
-    private func chip(_ text: String, active: Bool) -> some View {
+    private func chip(_ text: String, active: Bool, tappable: Bool = false) -> some View {
         Text(text)
             .foregroundStyle(active ? Color.white : Color.primary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(
-                active ? Color.appBlue : Color.clear,
+                active ? Color.appBlue : (tappable ? Color.primary.opacity(0.1) : Color.clear),
                 in: RoundedRectangle(cornerRadius: 6)
             )
     }
