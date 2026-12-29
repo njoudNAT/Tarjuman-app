@@ -5,19 +5,14 @@
 //  Created by Njoud Altalal on 13/07/1448 AH.
 //
 //
-//  CameraView.swift
-//  Tarjuman app
-//
-//
-//  CameraView.swift
-//  Tarjuman app
-//
+
 import SwiftUI
 import AVFoundation
 
 struct CameraView: View {
     @Environment(Router.self) private var router
     @State private var viewModel = CameraViewModel()
+    @State private var pinchStart: CGFloat = 1      // الزوم وقت بداية القرصة
 
     var body: some View {
         ZStack {
@@ -41,6 +36,7 @@ struct CameraView: View {
                 .padding(.horizontal, 20)
 
                 CameraPreview(session: viewModel.camera.session)
+                    .gesture(zoomGesture)
                     .overlay {
                         ScanCorners()
                             .stroke(Color.appBlue, style: StrokeStyle(lineWidth: 3, lineCap: .round))
@@ -61,12 +57,48 @@ struct CameraView: View {
                         }
                     }
 
+                zoomBar
+
                 bottomBar
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .task { await viewModel.start() }
         .onDisappear { viewModel.stop() }
+    }
+
+    // قرصة بإصبعين للزوم
+    private var zoomGesture: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                viewModel.setZoom(pinchStart * value.magnification)
+            }
+            .onEnded { _ in
+                pinchStart = viewModel.zoom
+            }
+    }
+
+    // أزرار زوم سريعة: 1× و2× و4×
+    private var zoomBar: some View {
+        HStack(spacing: 6) {
+            ForEach([1, 2, 4] as [CGFloat], id: \.self) { level in
+                let isActive = abs(viewModel.zoom - level) < 0.15
+
+                Button {
+                    viewModel.setZoom(level)
+                    pinchStart = level
+                } label: {
+                    Text("\(Int(level))×")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(isActive ? Color.appYellow : Color.white)
+                        .frame(width: 40, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("زوم \(Int(level))")
+            }
+        }
+        .padding(.horizontal, 8)
+        .glassEffect()
     }
 
     private var bottomBar: some View {
