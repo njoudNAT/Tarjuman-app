@@ -1,5 +1,4 @@
 
-//
 //  AvatarView.swift
 //  Tarjuman
 //
@@ -7,16 +6,6 @@
 //  The 3D player (three.js) lives in the "AvatarWeb" folder of the app bundle and runs in a WKWebView.
 //  Files are served through a custom "tarjuman://" scheme, so the web page can load the
 //  character (.glb / .vrm) and the motion files (.json) without internet.
-//
-//
-//  AvatarView.swift
-//  Tarjuman
-//
-//  Shows the signing avatar inside the app.
-//  The 3D player (three.js) lives in the "AvatarWeb" folder of the app bundle and runs in a WKWebView.
-//  Files are served through a custom "tarjuman://" scheme, so the web page can load the
-//  character (.glb / .vrm) and the motion files (.json) without internet.
-//
 
 import SwiftUI
 import Combine
@@ -59,6 +48,8 @@ final class AvatarController: NSObject, ObservableObject, WKScriptMessageHandler
     func play() { send("tarjuman.play()", needsAvatar: true) }
     func pause() { send("tarjuman.pause()", needsAvatar: true) }
     func restart() { send("tarjuman.restart()", needsAvatar: true) }
+    /// Plays only the signs from step `from` to step `to` (inclusive), then stops.
+    func playSteps(_ from: Int, _ to: Int) { send("tarjuman.playSteps(\(from), \(to))", needsAvatar: true) }
     func seek(_ fraction: Double) { send("tarjuman.seek(\(fraction))", needsAvatar: true) }
     func setSpeed(_ speed: Double) { send("tarjuman.setSpeed(\(speed))", needsAvatar: true) }
     func stop() { send("tarjuman.stop()", needsAvatar: true) }

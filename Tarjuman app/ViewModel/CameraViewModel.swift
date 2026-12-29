@@ -3,15 +3,6 @@
 //  Tarjuman app
 //
 //  Created by Njoud Altalal on 13/07/1448 AH.
-//
-//
-//  CameraViewModel.swift
-//  Tarjuman app
-//
-//
-//  CameraViewModel.swift
-//  Tarjuman app
-//
 
 import AVFoundation
 import Observation
@@ -23,6 +14,8 @@ final class CameraViewModel {
 
     var isFlashOn = false
     var isBusy = false
+    var zoom: CGFloat = 1                 // الزوم الحالي، 1 = بدون زوم
+    let maxZoom: CGFloat = 6
     var message: String?
 
     let camera = CameraService()
@@ -46,6 +39,11 @@ final class CameraViewModel {
     func stop() {
         isFlashOn = false
         camera.stop()
+    }
+
+    func setZoom(_ factor: CGFloat) {
+        zoom = min(max(factor, 1), maxZoom)
+        camera.setZoom(zoom)
     }
 
     func toggleFlash() {
@@ -170,6 +168,22 @@ nonisolated final class CameraService: NSObject,
             }
 
             device.torchMode = on ? .on : .off
+            device.unlockForConfiguration()
+        }
+    }
+
+    func setZoom(_ factor: CGFloat) {
+        queue.async {
+            guard let device = self.device,
+                  (try? device.lockForConfiguration()) != nil else {
+                return
+            }
+
+            // نحدّ الزوم بحدود الجهاز عشان ما يطلع خطأ
+            device.videoZoomFactor = max(
+                device.minAvailableVideoZoomFactor,
+                min(factor, device.maxAvailableVideoZoomFactor)
+            )
             device.unlockForConfiguration()
         }
     }

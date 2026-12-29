@@ -9,9 +9,7 @@
 //  PlayerViewModel.swift
 //  Tarjuman app
 //
-//  Created by Njoud Altalal on 13/07/1448 AH.
-//  3D avatar + on-device translation added.
-//
+
 import Foundation
 import Observation
 
@@ -28,6 +26,7 @@ final class PlayerViewModel {
     private let signIDs: [String]
     private var currentStep = 0
     private var playerProgress = 0.0
+    private var rangeActive = false      // true while a single word is replaying
 
     init(text: String) {
         self.text = text
@@ -41,8 +40,13 @@ final class PlayerViewModel {
         // الزر يتحول لـ "يشتغل" فقط لما الأفاتار يبدأ فعلاً
         avatar.onStarted = { [weak self] in self?.isPlaying = true }
         avatar.onEnded = { [weak self] in
-            self?.isPlaying = false
-            self?.playerProgress = 1
+            guard let self else { return }
+            self.isPlaying = false
+            if self.rangeActive {
+                self.rangeActive = false        // انتهت إعادة الكلمة، والشريط يبقى مكانه
+            } else {
+                self.playerProgress = 1
+            }
         }
         avatar.loadSequence(signIDs)
         avatar.setSpeed(speed)
@@ -52,6 +56,7 @@ final class PlayerViewModel {
     var progress: Double {
         get { playerProgress }
         set {
+            rangeActive = false
             playerProgress = newValue
             avatar.seek(newValue)
         }
@@ -82,7 +87,16 @@ final class PlayerViewModel {
         }
     }
 
+    /// Replays one word (all of its signs, or its letters if it is spelled) and stops.
+    func replayWord(_ wordIndex: Int) {
+        guard let first = steps.firstIndex(where: { $0.wordIndex == wordIndex }),
+              let last = steps.lastIndex(where: { $0.wordIndex == wordIndex }) else { return }
+        rangeActive = true
+        avatar.playSteps(first, last)      // isPlaying يصير true لما الأفاتار يبدأ فعلاً
+    }
+
     func restart() {
+        rangeActive = false
         playerProgress = 0
         currentStep = 0
         avatar.restart()           // isPlaying يصير true لما الأفاتار يبدأ فعلاً

@@ -57,6 +57,12 @@ extension Color {
         dark: 0x242426
     )
 
+    // Action color: blue in Light Mode, yellow in Dark Mode
+    static let appActionTint = Color(
+        light: 0x009EE0,
+        dark: 0xF5E947
+    )
+
     // Fixed colors in both modes
     static let appYellow = Color(hex: 0xF5E947)
     static let appNavy = Color(hex: 0x172983)

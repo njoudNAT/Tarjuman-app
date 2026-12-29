@@ -20,8 +20,9 @@ struct TranslateView: View {
     @State private var isReading = false
     @State private var noTextFound = false
     @State private var showMenu = false
+    @State private var clearOnReturn = false
 
-    @FocusState private var isTyping: Bool
+    @State private var isTyping = false
 
     @AppStorage("selectedAvatarName")
     private var selectedAvatarName = "hind"
@@ -67,6 +68,9 @@ struct TranslateView: View {
             await loadPhoto()
         }
         .onAppear {
+            // رجعنا من صفحة الترجمة: نفضي المربع والصورة
+            if clearOnReturn { clearInput() }
+
             guard let photo = router.capturedPhoto else { return }
 
             router.capturedPhoto = nil
@@ -131,16 +135,23 @@ struct TranslateView: View {
                 }
             }
 
-            TextField(
-                "أدخل النص",
+            ArabicTextView(
                 text: Binding(
                     get: { viewModel.text },
                     set: { viewModel.updateText($0) }
                 ),
-                axis: .vertical
+                isFocused: $isTyping,
+                label: "أدخل النص"
             )
-            .focused($isTyping)
-            .lineLimit(attachment == nil ? 9 : 5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topLeading) {
+                // في العربي: leading = اليمين
+                if viewModel.text.isEmpty {
+                    Text("أدخل النص")
+                        .foregroundStyle(.tertiary)
+                        .allowsHitTesting(false)
+                }
+            }
 
             if isReading {
                 ProgressView("نقرأ النص...")
@@ -152,7 +163,6 @@ struct TranslateView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Spacer(minLength: 0)
         }
         .padding(16)
         .padding(.bottom, 48)
@@ -204,7 +214,7 @@ struct TranslateView: View {
         } label: {
             Image(systemName: "plus")
                 .font(.title.weight(.semibold))
-                .foregroundStyle(Color.appYellow)
+                .foregroundStyle(Color.appActionTint)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -303,6 +313,7 @@ struct TranslateView: View {
 
                 router.push(.player(viewModel.text))
                 router.source = attachment == nil ? "نص" : "صورة"
+                clearOnReturn = true
 
             } else {
                 isTyping = true
@@ -332,6 +343,7 @@ struct TranslateView: View {
     private func attach(_ data: Data) async {
         attachment = data
         noTextFound = false
+        viewModel.updateText("")      // آخر إدخال يحذف اللي قبله
         isReading = true
 
         let found = await TextReader.read(data)
@@ -341,11 +353,98 @@ struct TranslateView: View {
         if found.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             noTextFound = true
         } else {
-            let combinedText = viewModel.text.isEmpty
-                ? found
-                : viewModel.text + " " + found
+            viewModel.updateText(found)
+        }
+    }
 
-            viewModel.updateText(combinedText)
+    private func clearInput() {
+        clearOnReturn = false
+        viewModel.updateText("")
+        attachment = nil
+        photoItem = nil
+        noTextFound = false
+    }
+}
+
+// MARK: - حقل النص (الكتابة والمؤشر من اليمين)
+
+struct ArabicTextView: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    var label: String
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.delegate = context.coordinator
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.adjustsFontForContentSizeCategory = true
+        view.semanticContentAttribute = .forceRightToLeft
+        view.textAlignment = .right
+        view.accessibilityLabel = label
+        applyAttributes(to: view)
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.parent = self
+
+        if view.text != text {
+            view.text = text
+            applyAttributes(to: view)
+        }
+
+        if isFocused, !view.isFirstResponder {
+            DispatchQueue.main.async { view.becomeFirstResponder() }
+        } else if !isFocused, view.isFirstResponder {
+            DispatchQueue.main.async { view.resignFirstResponder() }
+        }
+    }
+
+    // اتجاه الكتابة من اليمين، وهذا اللي يحط المؤشر على اليمين حتى لو الحقل فاضي
+    private func applyAttributes(to view: UITextView) {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .right
+        style.baseWritingDirection = .rightToLeft
+
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.preferredFont(forTextStyle: .body),
+            .foregroundColor: UIColor.label,
+            .paragraphStyle: style
+        ]
+
+        view.typingAttributes = attributes
+
+        if view.textStorage.length > 0 {
+            view.textStorage.addAttributes(
+                attributes,
+                range: NSRange(location: 0, length: view.textStorage.length)
+            )
+        }
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: ArabicTextView
+
+        init(_ parent: ArabicTextView) {
+            self.parent = parent
+        }
+
+        func textViewDidChange(_ textView: UITextView) {
+            parent.text = textView.text
+        }
+
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            if !parent.isFocused { parent.isFocused = true }
+        }
+
+        func textViewDidEndEditing(_ textView: UITextView) {
+            if parent.isFocused { parent.isFocused = false }
         }
     }
 }
