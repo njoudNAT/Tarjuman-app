@@ -1,3 +1,4 @@
+
 //
 //  TranslateView.swift
 //  Tarjuman app
@@ -50,12 +51,20 @@ struct TranslateView: View {
                 textCard
                     .padding(.horizontal, 32)
                     .padding(.top, 72)
+                    .zIndex(1)   // القائمة تطلع فوق زر اليد
 
                 Spacer(minLength: 16)
 
                 translateButton
 
                 Spacer(minLength: 16)
+            }
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)   // الزر ما يرتفع مع الكيبورد
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("تم") { isTyping = false }
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
