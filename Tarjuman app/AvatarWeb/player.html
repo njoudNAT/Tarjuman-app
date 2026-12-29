@@ -560,7 +560,7 @@ function applyFrame(f) {
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
-let head = 0, lastT = performance.now(), lastPost = 0, curStep = -1, seqStarts = [0], needApply = false;
+let head = 0, lastT = performance.now(), lastPost = 0, curStep = -1, seqStarts = [0], needApply = false, rangeEnd = null;
 function stepAt(i) { let s = 0; for (let k = 0; k < seqStarts.length && seqStarts[k] <= i; k++) s = k; return s; }
 function loop() {
   requestAnimationFrame(loop);
@@ -569,7 +569,10 @@ function loop() {
     const N = motion.frames.length;
     if (playing) {
       head += dt * motion.fps * playSpeed;
-      if (head >= N) {
+      if (rangeEnd !== null && head >= rangeEnd) {
+        // end of a single-word replay: stay on its last frame
+        head = rangeEnd - 1; rangeEnd = null; playing = false; post({ type: "ended" });
+      } else if (head >= N) {
         if (loopMotion) head = 0;
         else { head = N - 1; playing = false; post({ type: "progress", value: 1 }); post({ type: "ended" }); }
       }
@@ -621,7 +624,7 @@ function expand(m) {
 }
 function setMotion(m, starts) {
   motion = m; calib = calibrate(m.frames); seqStarts = starts || [0];
-  head = 0; lastIndex = -1; curStep = -1; playing = false; needApply = false; armsDown();
+  head = 0; lastIndex = -1; curStep = -1; playing = false; needApply = false; rangeEnd = null; armsDown();
 }
 // Each recorded sentence starts and ends with the signer's hands resting on his lap, and hands moving to / from it.
 // Keep only the signing part (plus a short lead-in / lead-out), so a message has no extra arm moves between sentences.
@@ -648,10 +651,16 @@ async function loadSequence(ids) {
 window.tarjuman = {
   loadAvatar: (url) => loadAvatarURL(url),
   loadSequence: (ids) => loadSequence(ids).catch((e) => post({ type: "error", message: "sequence: " + e.message })),
-  play: () => { if (!motion) return; if (head >= motion.frames.length - 1) head = 0; playing = true; post({ type: "started" }); },
+  play: () => { if (!motion) return; rangeEnd = null; if (head >= motion.frames.length - 1) head = 0; playing = true; post({ type: "started" }); },
   pause: () => { playing = false; },
-  restart: () => { if (!motion) return; head = 0; lastIndex = -1; playing = true; post({ type: "started" }); },
-  seek: (f) => { if (!motion) return; head = Math.max(0, Math.min(1, f)) * (motion.frames.length - 1); lastIndex = -1; needApply = true; },
+  playSteps: (from, to) => {
+    if (!motion || from < 0 || from >= seqStarts.length) return;
+    head = seqStarts[from];
+    rangeEnd = to + 1 < seqStarts.length ? seqStarts[to + 1] : motion.frames.length;
+    lastIndex = -1; curStep = -1; playing = true; post({ type: "started" });
+  },
+  restart: () => { if (!motion) return; rangeEnd = null; head = 0; lastIndex = -1; playing = true; post({ type: "started" }); },
+  seek: (f) => { if (!motion) return; rangeEnd = null; head = Math.max(0, Math.min(1, f)) * (motion.frames.length - 1); lastIndex = -1; needApply = true; },
   setSpeed: (s) => { playSpeed = s; },
   stop: () => { playing = false; lastIndex = -1; armsDown(); },
   // demo: play one motion file (old format) e.g. motions/demo.json
@@ -664,3 +673,4 @@ post({ type: "ready" });
 </script>
 </body>
 </html>
+
