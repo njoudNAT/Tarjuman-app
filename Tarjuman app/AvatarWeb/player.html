@@ -227,6 +227,7 @@ function armTargets(S, p, ar, sw, rest, pw, Wc) {
   // the avatar's face sits higher above its shoulders than the signer's: lift raised hands to keep them at the same spot
   if (rest.mt) { const off = Math.abs(p[A.w][0] - (p[11][0] + p[12][0]) / 2) * ar / sw;   // only for hands in front of the body, not beside the face
     wr.y += 0.22 * rest.sw * smooth(-rest.sw, 0, wr.y) * (1 - smooth(0.3, 0.65, off)); }
+  { const n = rest.nd && rest.nd[S]; if (n) { wr.x += n[0] * rest.sw; wr.y += n[1] * rest.sw; wr.z += (n[2] || 0) * rest.sw; } }   // per-sign touch-up (see "nudge" in the sign file)
   const L = R.Lu + R.Ll;
   let d = wr.length(); const dmin = Math.abs(R.Lu - R.Ll) + 0.02, dmax = L * 0.995;
   if (d > dmax) wr.multiplyScalar(dmax / d), d = dmax;
@@ -583,8 +584,10 @@ function drawSkel(f, i) {
 }
 function applyFrame(f) {
   if (document.getElementById("mirror").checked) f = mirrorFrame(f);
-  rest.ex = !!f.ex; rest.mt = !!f.mt;
+  rest.ex = !!f.ex; rest.mt = !!f.mt; rest.nd = f.nd;
   const before = f.ex ? { Right: handQuats("Right"), Left: handQuats("Left") } : null;
+  { const t = (f.nd && f.nd.Head && f.nd.Head[0]) || 0, neck = (t || rest.tilt) && getBone("Neck");
+    if (neck) { rest.neck0 = rest.neck0 || wquat(neck); setWorldQuat(neck, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), t).multiply(rest.neck0), 1); rest.tilt = t; } }
   poseArms(f, getBone, rest, calib, 0.5, fingers);
   if (before) ["Right", "Left"].forEach((S) => { const h = f[ARM[S].hand]; if (h && h[9][2] !== undefined) exactHand(S, h, f.w / f.h, before[S], 0.5); });
   if (f.face) {
@@ -661,7 +664,8 @@ function expand(m) {
   const s = 1 / 1000, pts = (a) => { if (!a) return null; const o = []; for (let k = 0; k < a.length; k += 2) o.push([a[k] * s, a[k + 1] * s, 0]); return o; };
   const pts3 = (a) => { if (!a) return null; const o = []; for (let k = 0; k < a.length; k += 3) o.push([a[k] * s, a[k + 1] * s, a[k + 2] * s]); return o; };
   const hand = (a) => (a && a.length === 63 ? pts3(a) : pts(a));     // newer exports keep the hand depth
-  return { fps: m.fps || 25, frames: m.f.map(([p, l, r, w]) => ({ w: m.w, h: m.h, pose: pts(p), face: null, lh: hand(l), rh: hand(r), pw: pts3(w), ex: !!m.exact, mt: !!m.match })) };
+  const nudge = (i) => m.nudge && m.nudge.reduce((o, [S, a, b, x, y, z = 0]) => { const t = smooth(a - 6, a, i) * (1 - smooth(b, b + 6, i)), v = o[S] || [0, 0, 0]; o[S] = [v[0] + x * t, v[1] + y * t, v[2] + z * t]; return o; }, {});
+  return { fps: m.fps || 25, frames: m.f.map(([p, l, r, w], i) => ({ nd: nudge(i), w: m.w, h: m.h, pose: pts(p), face: null, lh: hand(l), rh: hand(r), pw: pts3(w), ex: !!m.exact, mt: !!m.match })) };
 }
 function setMotion(m, starts) {
   motion = m; calib = calibrate(m.frames); seqStarts = starts || [0];
