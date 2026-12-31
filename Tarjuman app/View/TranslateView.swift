@@ -1,4 +1,3 @@
-
 //
 //  TranslateView.swift
 //  Tarjuman app
@@ -223,7 +222,7 @@ struct TranslateView: View {
         } label: {
             Image(systemName: "plus")
                 .font(.title.weight(.semibold))
-                .foregroundStyle(Color.appActionTint)
+                .foregroundStyle(Color.appBlue)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

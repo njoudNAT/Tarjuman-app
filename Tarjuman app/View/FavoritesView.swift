@@ -52,21 +52,29 @@ struct FavoritesView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            VStack(spacing: 4) {
-                Text(item.createdAt.formatted(.relative(presentation: .named)))
-                    .font(.caption2).foregroundStyle(.secondary)
-                Button { context.delete(item) } label: {
-                    Image(systemName: "star.fill").foregroundStyle(Color.appYellow)
-                }
+
+            // متى انحفظ (يوم وساعة)
+            VStack(spacing: 2) {
+                Image(systemName: "clock")
+                Text(item.createdAt, format: .dateTime.day().month(.abbreviated))
+                Text(item.createdAt, format: .dateTime.hour().minute())
             }
-            Button {
-                router.source = item.source
-                router.push(.player(item.text))
-            } label: {
-                Image(systemName: "info.circle").foregroundStyle(Color.appBlue)
+            .font(.caption2)
+            .foregroundStyle(Color.appBlue)
+            .environment(\.locale, Locale(identifier: "ar"))
+
+            Button { context.delete(item) } label: {
+                Image(systemName: "star.fill").foregroundStyle(Color.appYellow)
             }
         }
         .buttonStyle(.borderless)
+        .contentShape(Rectangle())          // الصف كله قابل للضغط
+        .onTapGesture { open(item) }
+    }
+
+    private func open(_ item: FavoriteItem) {
+        router.source = item.source
+        router.push(.player(item.text))
     }
 }
 
