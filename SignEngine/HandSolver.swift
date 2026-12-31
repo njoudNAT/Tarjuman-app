@@ -54,9 +54,15 @@ nonisolated struct HandSolver {
         return [0.03 * bend, 0.55 * max(0, bend - rad(50)), 0.02 * tw, 0.45 * max(0, tw - rad(80))]
     }
 
-    func residual(_ h: HandPose, _ obs: [SIMD2<Float>], _ c: HandContext, _ prev: HandPose?) -> [Float] {
-        var r = [Float](); r.reserveCapacity(100); let p = h.points(model)
-        for i in 1..<21 { let w: Float = i == 5 || i == 9 || i == 13 || i == 17 ? 1.5 : 1; r.append((p[i].x - obs[i].x) * w); r.append((p[i].y - obs[i].y) * w) }
+    /// وزن عمق MediaPipe: أقل من x وy لأنه أقل دقة، وصفر إذا الملف ما فيه عمق
+    var depthWeight: Float = 0
+
+    func residual(_ h: HandPose, _ obs: [SIMD3<Float>], _ c: HandContext, _ prev: HandPose?) -> [Float] {
+        var r = [Float](); r.reserveCapacity(120); let p = h.points(model)
+        for i in 1..<21 {
+            let w: Float = i == 5 || i == 9 || i == 13 || i == 17 ? 1.5 : 1; r.append((p[i].x - obs[i].x) * w); r.append((p[i].y - obs[i].y) * w)
+            if depthWeight > 0 { r.append((p[i].z - obs[i].z) * w * depthWeight) }
+        }
         for i in 0..<16 {
             r.append((h.a[i] - HandPose.relaxed[i]) * 0.035)
             r.append((max(0, HandPose.lo[i] - h.a[i]) + max(0, h.a[i] - HandPose.hi[i])) * 2)
@@ -68,7 +74,7 @@ nonisolated struct HandSolver {
     }
 
     /// Levenberg–Marquardt على 19 متغير
-    func refine(_ start: HandPose, _ obs: [SIMD2<Float>], _ c: HandContext, _ prev: HandPose?, _ iters: Int) -> (HandPose, Float) {
+    func refine(_ start: HandPose, _ obs: [SIMD3<Float>], _ c: HandContext, _ prev: HandPose?, _ iters: Int) -> (HandPose, Float) {
         var h = start, r = residual(h, obs, c, prev), e = r.reduce(0) { $0 + $1 * $1 }, lam: Float = 1e-3; let N = 19
         func step(_ h: HandPose, _ d: [Float]) -> HandPose { var o = h; o.rot = (Quat(rotvec: V3(d[0], d[1], d[2])) * h.rot).normalized; for i in 0..<16 { o.a[i] += d[i + 3] }; return o }
         for _ in 0..<iters {
@@ -105,7 +111,11 @@ nonisolated struct HandSolver {
     }
 
     /// بدون عمق كل صورة لها أكثر من تفسير ثلاثي الأبعاد: نحسبها كلها ثم نختار المسار المتصل عبر الزمن
-    func solveRun(_ obs: [[SIMD2<Float>]], _ ctx: [HandContext]) -> [HandPose] {
+    func solveRun(_ obs: [[SIMD3<Float>]], _ ctx: [HandContext]) -> [HandPose] {
+        var solver = self; solver.depthWeight = obs.contains { $0.contains { $0.z != 0 } } ? 0.6 : 0
+        return solver.solvePath(obs, ctx)
+    }
+    private func solvePath(_ obs: [[SIMD3<Float>]], _ ctx: [HandContext]) -> [HandPose] {
         // كل إطار مستقل، فنوزعهم على أنوية المعالج
         var C = [[(HandPose, Float)]](repeating: [], count: obs.count)
         C.withUnsafeMutableBufferPointer { buf in
@@ -128,7 +138,7 @@ nonisolated struct HandSolver {
         return path
     }
     nonisolated private struct Slots: @unchecked Sendable { let p: UnsafeMutablePointer<[(HandPose, Float)]> }
-    private func candidates(_ o: [SIMD2<Float>], _ c: HandContext) -> [(HandPose, Float)] {
+    private func candidates(_ o: [SIMD3<Float>], _ c: HandContext) -> [(HandPose, Float)] {
         var out = [(HandPose, Float)]()
         for t in stride(from: Float(-90), through: 90, by: 45) {
             for tilt in [Float(-35), 35] {

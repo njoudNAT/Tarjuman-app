@@ -204,7 +204,8 @@ nonisolated enum SignFile {
         let r = try JSONDecoder().decode(Raw.self, from: data); var fr: [SignPose.Frame] = []
         func pts(_ a: [Double]?, _ n: Int, _ k: Double) -> [[Float]]? {
             guard let a = a, a.count >= n else { return nil }
-            return stride(from: 0, to: a.count - n + 1, by: n).map { [Float(a[$0] / 1000), Float(a[$0 + 1] / 1000 * k), 0] }
+            // نحتفظ بعمق نقاط اليد (x y z) لأنه اللي يفرّق بين أصابع ماشية بالعرض وأصابع متجهة للأمام
+            return stride(from: 0, to: a.count - n + 1, by: n).map { [Float(a[$0] / 1000), Float(a[$0 + 1] / 1000 * k), n >= 3 ? Float(a[$0 + 2] / 1000) : 0] }
         }
         if let f = r.f {
             let k = (r.h ?? 1) / max(r.w ?? 1, 1e-6)

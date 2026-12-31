@@ -130,7 +130,11 @@ nonisolated struct SignRetargeter {
                 var c = V3(0, 0, 0); if let h = raw[s][i] { for q in h { c += V3(q[0] - h[0][0], -(q[1] - h[0][1]), 0) / 21 } }; mid1.append(c * max(0, 1 - (palm[s] / SW) / handRatio))
                 let d = (W - mid[i]) / sw, up: Float = d.y > 0 ? 1.22 : 1.0, z = u.z * armU[s] * 0.8 + f.z * armF[s] * 0.8
                 let lift = 0.14 * smooth((d.y + 1.0) / 0.6)     // مفصل كتف نورة أوطى من خط الكتف الظاهر
-                w.append(V3(d.x, d.y * up + lift, max(0.45, min(1.15, z))) * SW); e.append(unit(u)); ctx.append(HandContext(fore: unit(f), thumbNeutral: -unit(u)))
+                // فوق مستوى العين ملامح وجه المؤشر ونورة بنفس التباعد (قِسناها)، فنخفف التكبير عشان اليد ما تطلع فوق الجبهة
+                let dy = d.y > 0.5 ? 0.5 * up + (d.y - 0.5) * 0.9 : d.y * up
+                // عند الوجه نسمح للرسغ يقرب من مستوى الرأس عشان الكف تلمس الجبهة أو الفم، وsurface() تمنعها تدخل فيه
+                let near = 0.45 - 0.27 * smooth((d.y - 0.35) / 0.35)
+                w.append(V3(d.x, dy + lift, max(near, min(1.15, z))) * SW); e.append(unit(u)); ctx.append(HandContext(fore: unit(f), thumbNeutral: -unit(u)))
             }
             for i in 0..<N where raw[s][i] == nil && on[i] > 0 {
                 let a = (0..<i).last { raw[s][$0] != nil }, b = ((i + 1)..<max(N, i + 1)).first { raw[s][$0] != nil }
@@ -141,7 +145,9 @@ nonisolated struct SignRetargeter {
             var hp = [HandPose?](repeating: nil, count: N)
             for r in runs[s] {
                 let id = r.filter { raw[s][$0] != nil }
-                let obs = id.map { i -> [SIMD2<Float>] in let h = raw[s][i]!, handScale = handRatio * sws[i]; return h.map { SIMD2(($0[0] - h[0][0]) / handScale, -($0[1] - h[0][1]) / handScale) } }
+                // عمق MediaPipe: السالب أقرب للكاميرا، وعندنا +z باتجاه المشاهد فنعكسه
+                let obs = id.map { i -> [SIMD3<Float>] in let h = raw[s][i]!, handScale = handRatio * sws[i]; return h.map { q in
+                    SIMD3((q[0] - h[0][0]) / handScale, -(q[1] - h[0][1]) / handScale, q.count > 2 && h[0].count > 2 ? -(q[2] - h[0][2]) / handScale : 0) } }
                 let sol = solver[s].solveRun(obs, id.map { ctx[$0] }); for (k, i) in id.enumerated() { hp[i] = sol[k] }
             }
             let seen = (0..<N).filter { hp[$0] != nil }
