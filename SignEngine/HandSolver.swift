@@ -9,6 +9,8 @@ nonisolated struct HandModel {
     var dir = [[V3]](repeating: [], count: 5)                 // اتجاه كل عظمة في الراحة
     var seg = [[Float]](repeating: [], count: 5)              // أطوال العظام
     var flex = [V3](repeating: V3(0, 0, 0), count: 5)        // محور الانثناء نحو الكف
+    var dirMiddle: V3 { base[2] }                             // من الرسغ إلى مفصل الوسطى
+    var across: V3 { base[1] - base[4] }                      // من الخنصر إلى السبابة
     var f = V3(0, 1, 0), n = V3(0, 0, 1), r = V3(1, 0, 0)     // اتجاه الأصابع، وجه الكف، جهة الإبهام
 }
 
@@ -45,6 +47,7 @@ nonisolated struct HandContext { var fore: V3; var thumbNeutral: V3 }     // ا�
 
 nonisolated struct HandSolver {
     var model: HandModel, left: Bool
+    var depth = false                                         // نستخدم العمق الحقيقي إذا كان موجود
 
     /// عقوبة الأوضاع اللي ما يقدر عليها الرسغ
     func wristPrior(_ q: Quat, _ c: HandContext) -> [Float] {
@@ -54,27 +57,21 @@ nonisolated struct HandSolver {
         return [0.03 * bend, 0.55 * max(0, bend - rad(50)), 0.02 * tw, 0.45 * max(0, tw - rad(80))]
     }
 
-    /// وزن عمق MediaPipe: أقل من x وy لأنه أقل دقة، وصفر إذا الملف ما فيه عمق
-    var depthWeight: Float = 0
-
-    func residual(_ h: HandPose, _ obs: [SIMD3<Float>], _ c: HandContext, _ prev: HandPose?) -> [Float] {
-        var r = [Float](); r.reserveCapacity(120); let p = h.points(model)
-        for i in 1..<21 {
-            let w: Float = i == 5 || i == 9 || i == 13 || i == 17 ? 1.5 : 1; r.append((p[i].x - obs[i].x) * w); r.append((p[i].y - obs[i].y) * w)
-            if depthWeight > 0 { r.append((p[i].z - obs[i].z) * w * depthWeight) }
-        }
+    func residual(_ h: HandPose, _ obs: [V3], _ c: HandContext, _ prev: HandPose?) -> [Float] {
+        var r = [Float](); r.reserveCapacity(100); let p = h.points(model)
+        for i in 1..<21 { let w: Float = i == 5 || i == 9 || i == 13 || i == 17 ? 1.5 : 1; r.append((p[i].x - obs[i].x) * w); r.append((p[i].y - obs[i].y) * w); if depth { r.append((p[i].z - obs[i].z) * w * 0.8) } }
         for i in 0..<16 {
             r.append((h.a[i] - HandPose.relaxed[i]) * 0.035)
             r.append((max(0, HandPose.lo[i] - h.a[i]) + max(0, h.a[i] - HandPose.hi[i])) * 2)
         }
         for i in [4, 6, 7, 9, 10, 12] { r.append((h.a[i] - h.a[i + 3]) * 0.03) }        // الأصابع المتجاورة تتحرك سوا
-        r += wristPrior(h.rot, c)
+        r += depth ? wristPrior(h.rot, c).map { $0 * 0.3 } : wristPrior(h.rot, c)
         if let q = prev { for i in 0..<16 { r.append((h.a[i] - q.a[i]) * 0.10) }; let d = h.rot * q.rot.inverse; let s: Float = d.w < 0 ? -2 : 2; r += [d.v.x * s * 0.25, d.v.y * s * 0.25, d.v.z * s * 0.25] }
         return r
     }
 
     /// Levenberg–Marquardt على 19 متغير
-    func refine(_ start: HandPose, _ obs: [SIMD3<Float>], _ c: HandContext, _ prev: HandPose?, _ iters: Int) -> (HandPose, Float) {
+    func refine(_ start: HandPose, _ obs: [V3], _ c: HandContext, _ prev: HandPose?, _ iters: Int) -> (HandPose, Float) {
         var h = start, r = residual(h, obs, c, prev), e = r.reduce(0) { $0 + $1 * $1 }, lam: Float = 1e-3; let N = 19
         func step(_ h: HandPose, _ d: [Float]) -> HandPose { var o = h; o.rot = (Quat(rotvec: V3(d[0], d[1], d[2])) * h.rot).normalized; for i in 0..<16 { o.a[i] += d[i + 3] }; return o }
         for _ in 0..<iters {
@@ -111,11 +108,7 @@ nonisolated struct HandSolver {
     }
 
     /// بدون عمق كل صورة لها أكثر من تفسير ثلاثي الأبعاد: نحسبها كلها ثم نختار المسار المتصل عبر الزمن
-    func solveRun(_ obs: [[SIMD3<Float>]], _ ctx: [HandContext]) -> [HandPose] {
-        var solver = self; solver.depthWeight = obs.contains { $0.contains { $0.z != 0 } } ? 0.6 : 0
-        return solver.solvePath(obs, ctx)
-    }
-    private func solvePath(_ obs: [[SIMD3<Float>]], _ ctx: [HandContext]) -> [HandPose] {
+    func solveRun(_ obs: [[V3]], _ ctx: [HandContext]) -> [HandPose] {
         // كل إطار مستقل، فنوزعهم على أنوية المعالج
         var C = [[(HandPose, Float)]](repeating: [], count: obs.count)
         C.withUnsafeMutableBufferPointer { buf in
@@ -138,8 +131,12 @@ nonisolated struct HandSolver {
         return path
     }
     nonisolated private struct Slots: @unchecked Sendable { let p: UnsafeMutablePointer<[(HandPose, Float)]> }
-    private func candidates(_ o: [SIMD3<Float>], _ c: HandContext) -> [(HandPose, Float)] {
+    private func candidates(_ o: [V3], _ c: HandContext) -> [(HandPose, Float)] {
         var out = [(HandPose, Float)]()
+        if depth {                                            // اتجاه الكف معروف من النقاط نفسها
+            var h = HandPose(); h.rot = basis(o[9], o[5] - o[17]) * basis(model.dirMiddle, model.across).inverse
+            return [refine(h, o, c, nil, 14)]
+        }
         for t in stride(from: Float(-90), through: 90, by: 45) {
             for tilt in [Float(-35), 35] {
                 let y = c.fore; var x = perp(c.thumbNeutral, y); if len(x) < 0.05 { x = perp(V3(0, 1, 0.3), y) }

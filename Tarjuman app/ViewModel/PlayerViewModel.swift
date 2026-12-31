@@ -26,9 +26,10 @@ final class PlayerViewModel {
     var isPlaying = false
     var speed = 0.5          // السرعة الافتراضية 0.5×، والمستخدم يغيرها بعدين
 
-    let avatar = AvatarController()      // فهد
-    let noura = SignAvatarPlayer()       // نورة
-    private var usesNoura = true
+    let noura = SignAvatarPlayer(avatar: "Noura")
+    let fahd = SignAvatarPlayer(avatar: "Fahd")
+    private var usesFahd = false
+    private var player: SignAvatarPlayer { usesFahd ? fahd : noura }
     private let signIDs: [String]
     private var currentStep = 0
     private var playerProgress = 0.0
@@ -41,36 +42,23 @@ final class PlayerViewModel {
         steps = plan.items.map { SignStep(wordIndex: $0.chip, letterIndex: $0.letterIndex, sign: $0.display) }
         signIDs = plan.items.map(\.id)
 
-        avatar.onStep = { [weak self] index in self?.currentStep = index }
-        avatar.onProgress = { [weak self] value in self?.playerProgress = value }
-        // الزر يتحول لـ "يشتغل" فقط لما الأفاتار يبدأ فعلاً
-        avatar.onStarted = { [weak self] in self?.isPlaying = true }
-        avatar.onEnded = { [weak self] in
-            guard let self else { return }
-            self.isPlaying = false
-            if self.rangeActive {
-                self.rangeActive = false        // انتهت إعادة الكلمة، والشريط يبقى مكانه
-            } else {
-                self.playerProgress = 1
+        // نفس الأحداث لفهد ونورة
+        for player in [noura, fahd] {
+            player.onStep = { [weak self] index in self?.currentStep = index }
+            player.onProgress = { [weak self] value in self?.playerProgress = value }
+            // الزر يتحول لـ "يشتغل" فقط لما الأفاتار يبدأ فعلاً
+            player.onStarted = { [weak self] in self?.isPlaying = true }
+            player.onEnded = { [weak self] in
+                guard let self else { return }
+                self.isPlaying = false
+                if self.rangeActive {
+                    self.rangeActive = false        // انتهت إعادة الكلمة، والشريط يبقى مكانه
+                } else {
+                    self.playerProgress = 1
+                }
             }
+            player.setSpeed(speed)
         }
-        avatar.loadSequence(signIDs)
-        avatar.setSpeed(speed)
-
-        // نورة: نفس الأحداث
-        noura.onStep = { [weak self] index in self?.currentStep = index }
-        noura.onProgress = { [weak self] value in self?.playerProgress = value }
-        noura.onStarted = { [weak self] in self?.isPlaying = true }
-        noura.onEnded = { [weak self] in
-            guard let self else { return }
-            self.isPlaying = false
-            if self.rangeActive {
-                self.rangeActive = false
-            } else {
-                self.playerProgress = 1
-            }
-        }
-        noura.setSpeed(speed)
     }
 
     /// The slider reads and moves this.
@@ -79,7 +67,7 @@ final class PlayerViewModel {
         set {
             rangeActive = false
             playerProgress = newValue
-            if usesNoura { noura.seek(newValue) } else { avatar.seek(newValue) }
+            player.seek(newValue)
         }
     }
 
@@ -95,21 +83,17 @@ final class PlayerViewModel {
     }
 
     func setAvatar(_ name: String) {
-        usesNoura = name != "fahd"
-        if usesNoura {
-            noura.loadSequence(signIDs)
-        } else {
-            avatar.loadAvatar("avatars/\(name).glb")
-        }
+        usesFahd = name == "fahd"
+        player.loadSequence(signIDs)
     }
 
     func togglePlay() {
         if isPlaying {
-            if usesNoura { noura.pause() } else { avatar.pause() }
+            player.pause()
             isPlaying = false
         } else {
             if playerProgress >= 1 { playerProgress = 0 }
-            if usesNoura { noura.play() } else { avatar.play() }          // isPlaying يصير true لما الأفاتار يبدأ فعلاً
+            player.play()          // isPlaying يصير true لما الأفاتار يبدأ فعلاً
         }
     }
 
@@ -118,20 +102,20 @@ final class PlayerViewModel {
         guard let first = steps.firstIndex(where: { $0.wordIndex == wordIndex }),
               let last = steps.lastIndex(where: { $0.wordIndex == wordIndex }) else { return }
         rangeActive = true
-        if usesNoura { noura.playSteps(first, last) } else { avatar.playSteps(first, last) }      // isPlaying يصير true لما الأفاتار يبدأ فعلاً
+        player.playSteps(first, last)      // isPlaying يصير true لما الأفاتار يبدأ فعلاً
     }
 
     func restart() {
         rangeActive = false
         playerProgress = 0
         currentStep = 0
-        if usesNoura { noura.restart() } else { avatar.restart() }           // isPlaying يصير true لما الأفاتار يبدأ فعلاً
+        player.restart()           // isPlaying يصير true لما الأفاتار يبدأ فعلاً
     }
 
     func cycleSpeed() {
         speed = speed == 1 ? 1.5 : (speed == 1.5 ? 0.5 : 1)
-        avatar.setSpeed(speed)
         noura.setSpeed(speed)
+        fahd.setSpeed(speed)
     }
 
 }

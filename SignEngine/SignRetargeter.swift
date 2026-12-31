@@ -5,11 +5,13 @@ nonisolated struct SignRetargeter {
     nonisolated struct Options {
         var preventHandOverlap = true
         var gap: Float = 0.001              // أقل مسافة بين اليدين بالمتر
+        var maxPush: Float = 0.09           // أقصى إبعاد بين اليدين بالمتر
         var minRun = 4                      // نتجاهل ظهور اليد لأقل من 4 إطارات
         var bridge = 10                     // انقطاع قصير داخل نفس الظهور
         var armRun = 10                     // أقل مدة نعتبر فيها رفعة الذراع حقيقية بدون أصابع
         var hold = 30                       // إذا اختفت الأصابع أقل من هذا نتبع الرسغ من نقاط الجسم وما ننزل اليد
         var smoothing: Float = 1.1
+        var body = SignBody.noura
     }
     let sk: SignSkeleton
     var opt = Options()
@@ -55,10 +57,10 @@ nonisolated struct SignRetargeter {
 
     // MARK: سطح الجسم التقريبي (نسبةً لعرض الكتف) عشان اليد ما تدخل في الصدر أو الوجه
     private func surface(_ x: Float, _ y: Float) -> Float {
-        let u = x / SW, v = y / SW; var z: Float = -1
-        if v < 0.25 { let q = 1 - (u / 0.62) * (u / 0.62); if q > 0 { z = max(z, 0.43 * q.squareRoot()) } }
-        let h = (v - 0.88) / 0.52, q = 1 - (u / 0.30) * (u / 0.30) - h * h; if q > 0 { z = max(z, 0.39 * q.squareRoot()) }
-        return z * SW
+        let b = opt.body; var z: Float = -1
+        if y < 0.074 { let u = x / b.width, q = 1 - u * u; if q > 0 { z = max(z, b.chest * q.squareRoot()) } }
+        let u = x / b.headR.x, h = (y - b.headY) / b.headR.y, q = 1 - u * u - h * h; if q > 0 { z = max(z, b.headR.z * q.squareRoot()) }
+        return z
     }
 
     /// وقفة مرتاحة قبل ما تبدأ أي إشارة
@@ -120,6 +122,8 @@ nonisolated struct SignRetargeter {
                 if up && a0 == nil { a0 = i }
                 if !up, let a = a0 { if i - a >= opt.armRun { for k in max(0, a - 4)..<min(N, i + 4) { arm[k] = true; on[k] = 1 } }; a0 = nil }
             }
+            // عمق اليد يتبع طول الذراع مو عرض الكتف
+            let P = { (n: String) in P0[ix[Self.S[s] + n]!] }, reach = min(SW, (len(P("Forearm") - P("UpperArm")) + len(P("Hand") - P("Forearm"))) / 1.6)
             var w = [V3](), e = [V3](), ctx = [HandContext](), mid1 = [V3]()
             for i in 0..<N {
                 let sw = sws[i], S = B[i][11 + s], E = B[i][13 + s]; var W = B[i][15 + s]
@@ -128,13 +132,9 @@ nonisolated struct SignRetargeter {
                 var f = (W - E) / (sw * armF[s]); let lf = min(len(f), 0.999); f.z = (1 - lf * lf).squareRoot()
                 // يد نورة أصغر من يد المؤشر: نطابق وسط اليد مو الرسغ
                 var c = V3(0, 0, 0); if let h = raw[s][i] { for q in h { c += V3(q[0] - h[0][0], -(q[1] - h[0][1]), 0) / 21 } }; mid1.append(c * max(0, 1 - (palm[s] / SW) / handRatio))
-                let d = (W - mid[i]) / sw, up: Float = d.y > 0 ? 1.22 : 1.0, z = u.z * armU[s] * 0.8 + f.z * armF[s] * 0.8
-                let lift = 0.14 * smooth((d.y + 1.0) / 0.6)     // مفصل كتف نورة أوطى من خط الكتف الظاهر
-                // فوق مستوى العين ملامح وجه المؤشر ونورة بنفس التباعد (قِسناها)، فنخفف التكبير عشان اليد ما تطلع فوق الجبهة
-                let dy = d.y > 0.5 ? 0.5 * up + (d.y - 0.5) * 0.9 : d.y * up
-                // عند الوجه نسمح للرسغ يقرب من مستوى الرأس عشان الكف تلمس الجبهة أو الفم، وsurface() تمنعها تدخل فيه
-                let near = 0.45 - 0.27 * smooth((d.y - 0.35) / 0.35)
-                w.append(V3(d.x, dy + lift, max(near, min(1.15, z))) * SW); e.append(unit(u)); ctx.append(HandContext(fore: unit(f), thumbNeutral: -unit(u)))
+                let d = (W - mid[i]) / sw, up: Float = d.y > 0 ? opt.body.nose / (0.734 * SW) : 0.4 + 0.6 * reach / SW, z = u.z * armU[s] * 0.8 + f.z * armF[s] * 0.8
+                let lift = opt.body.lift / SW * smooth((d.y + 1.0) / 0.6)     // مفصل كتف نورة أوطى من خط الكتف الظاهر
+                w.append(V3(d.x, d.y * up + lift, max(0.45, min(1.15, z)) * reach / SW) * SW); e.append(unit(u)); ctx.append(HandContext(fore: unit(f), thumbNeutral: -unit(u)))
             }
             for i in 0..<N where raw[s][i] == nil && on[i] > 0 {
                 let a = (0..<i).last { raw[s][$0] != nil }, b = ((i + 1)..<max(N, i + 1)).first { raw[s][$0] != nil }
@@ -145,10 +145,11 @@ nonisolated struct SignRetargeter {
             var hp = [HandPose?](repeating: nil, count: N)
             for r in runs[s] {
                 let id = r.filter { raw[s][$0] != nil }
-                // عمق MediaPipe: السالب أقرب للكاميرا، وعندنا +z باتجاه المشاهد فنعكسه
-                let obs = id.map { i -> [SIMD3<Float>] in let h = raw[s][i]!, handScale = handRatio * sws[i]; return h.map { q in
-                    SIMD3((q[0] - h[0][0]) / handScale, -(q[1] - h[0][1]) / handScale, q.count > 2 && h[0].count > 2 ? -(q[2] - h[0][2]) / handScale : 0) } }
-                let sol = solver[s].solveRun(obs, id.map { ctx[$0] }); for (k, i) in id.enumerated() { hp[i] = sol[k] }
+                let obs = id.map { i -> [V3] in let h = raw[s][i]!
+                    let v = h.map { V3($0[0] - h[0][0], -($0[1] - h[0][1]), src.exact && $0.count > 2 ? -($0[2] - h[0][2]) : 0) }
+                    let handScale = src.exact ? max(len(v[9]), 1e-4) : handRatio * sws[i]; return v.map { $0 / handScale } }
+                var hs = solver[s]; hs.depth = src.exact
+                let sol = hs.solveRun(obs, id.map { ctx[$0] }); for (k, i) in id.enumerated() { hp[i] = sol[k] }
             }
             let seen = (0..<N).filter { hp[$0] != nil }
             for i in 0..<N where arm[i] && hp[i] == nil && !seen.contains(where: { abs($0 - i) <= opt.bridge }) {
@@ -164,37 +165,49 @@ nonisolated struct SignRetargeter {
                 if let a = a, let b = b, b - a <= max(opt.bridge, opt.hold) { full[i] = mix(hp[a]!, hp[b]!, smooth(Float(i - a) / Float(b - a))) }
                 else { let ta = a.map { smooth(Float(i - $0) / 9) } ?? 1, tb = b.map { smooth(Float($0 - i) / 9) } ?? 1; if ta < tb { full[i] = mix(hp[a!]!, relaxed, ta) } else if tb < 1 { full[i] = mix(hp[b!]!, relaxed, tb) } else { full[i] = relaxed } }
             }
-            let q = gaussian(full.map { $0.rot }, opt.smoothing); for i in 0..<N { full[i].rot = q[i] }
+            let q = soften(gaussian(full.map { $0.rot }, opt.smoothing)); for i in 0..<N { full[i].rot = q[i] }
             for k in 0..<16 { let g = gaussian(full.map { $0.a[k] }, opt.smoothing); for i in 0..<N { full[i].a[k] = clampf(g[i], HandPose.lo[k], HandPose.hi[k]) } }
             // يد ما اكتشفها النموذج = ذراع مرتاحة تحت، بدل ما تطير لمكان وهمي
             let k = gaussian(on, 2.6); w = w.indices.map { restW + (w[$0] - restW) * k[$0] }; e = e.indices.map { unit(unit(restE) * (1 - k[$0]) + e[$0] * k[$0]) }
+            // تعديلات يدوية محفوظة داخل ملف الإشارة
+            for i in 0..<N where i < src.nudges.count { w[i] += (s == 0 ? src.nudges[i].left : src.nudges[i].right) * SW }
             wrist.append(gaussian(w, opt.smoothing)); pole.append(gaussian(e, 1.5)); hand.append(full); vis.append(k)
         }
 
         // الجذع والرأس
         let slope = B.map { atan2($0[11].y - $0[12].y, $0[11].x - $0[12].x) }, s0 = rollingMedian(slope, 50), roll = gaussian(slope.indices.map { clampf((slope[$0] - s0[$0]) * 0.6, -0.12, 0.12) }, 2)
-        let head = headPose(src), sh = [P0[ix["LeftUpperArm"]!], P0[ix["RightUpperArm"]!]], ch = P0[ix["Chest"]!]
-        var frames = [[Quat]]()
+        let head = headPose(src).enumerated().map { $0.offset < src.nudges.count ? Quat(axis: V3(0, 0, 1), angle: src.nudges[$0.offset].head) * $0.element : $0.element }, sh = [P0[ix["LeftUpperArm"]!], P0[ix["RightUpperArm"]!]], ch = P0[ix["Chest"]!]
+        var frames = [[Quat]](), apart = [V3](repeating: V3(0, 0, 0), count: N)
         for pass in 0..<(opt.preventHandOverlap ? 4 : 1) {
             frames = []; var pts = [[[V3]]](repeating: [], count: 2)
+            // أولاً: مكان الكوع والرسغ لكل إطار
+            struct Arm { var U = V3(0, 0, 0), fd = V3(0, 1, 0), W = V3(0, 0, 0), qu = Quat.id, bend: Float = 0 }
+            var arms = [[Arm]](), upper = [[Float]](), fore = [[Float]]()
+            for s in 0..<2 {
+                let d = Self.S[s], u0 = P0[ix[d + "Forearm"]!] - sh[s], f0 = P0[ix[d + "Hand"]!] - P0[ix[d + "Forearm"]!], a = len(u0), b = len(f0), hq = frame(unit(u0), unit(f0), side[s])
+                var A = [Arm](), e = [Float](), t = [Float]()
+                for i in 0..<N {
+                    let cq = Quat(axis: V3(0, 0, 1), angle: roll[i]), S0 = ch + cq.act(sh[s] - ch); var T = wrist[s][i]
+                    var push: Float = 0; for q in hand[s][i].points(solver[s].model) { let p = T + q * palm[s]; push = max(push, surface(p.x, p.y) + 0.018 - p.z) }
+                    T.z += push * min(1, vis[s][i] * 1.5)
+                    let v = T - S0, l = clampf(len(v), abs(a - b) + 0.06 * SW, (a + b) * 0.995), n = unit(v), x = (a * a - b * b + l * l) / (2 * l), k = max(0, a * a - x * x).squareRoot()
+                    var pl = perp(pole[s][i], n); if len(pl) < 0.05 { pl = perp(V3(side[s] * 0.5, -1, -0.3), n) }
+                    let U = n * x + unit(pl) * k, fd = unit(n * l - U), qu = Quat(from: unit(u0), to: unit(U))
+                    A.append(Arm(U: unit(U), fd: fd, W: S0 + n * l, qu: qu, bend: min(1, len(cross(unit(U), fd)) * 1.6)))
+                    e.append((frame(unit(U), fd, side[s]) * hq.inverse * qu.inverse).twist(about: unit(U)))
+                }
+                // ثم لفة الذراع كسلسلة متصلة عبر الزمن، عشان ما تنقلب فجأة عند 180 درجة
+                let eu = settle(e); let us = gaussian(eu.indices.map { eu[$0] * 0.6 * A[$0].bend }, 1.5)
+                for i in 0..<N { let uq = Quat(axis: A[i].U, angle: us[i]) * A[i].qu, fq = Quat(from: uq.act(unit(f0)), to: A[i].fd) * uq; t.append((hand[s][i].rot * fq.inverse).twist(about: A[i].fd)) }
+                arms.append(A); upper.append(us); fore.append(gaussian(settle(t), 1.5))
+            }
             for i in 0..<N {
                 let cq = Quat(axis: V3(0, 0, 1), angle: roll[i]); var G = [String: Quat](); G["Chest"] = cq
                 G["Head"] = cq * head[i]; G["Neck"] = cq * Quat.slerp(.id, head[i], 0.4)
                 for s in 0..<2 {
-                    let d = Self.S[s], A = ch + cq.act(sh[s] - ch), h = hand[s][i]
-                    let u0 = P0[ix[d + "Forearm"]!] - sh[s], f0 = P0[ix[d + "Hand"]!] - P0[ix[d + "Forearm"]!], a = len(u0), b = len(f0)
-                    let hp = h.points(solver[s].model); var T = wrist[s][i]
-                    var push: Float = 0; for q in hp { let p = T + q * palm[s]; push = max(push, surface(p.x, p.y) + 0.018 - p.z) }
-                    T.z += push * min(1, vis[s][i] * 1.5)
-                    let v = T - A, l = clampf(len(v), abs(a - b) + 0.06 * SW, (a + b) * 0.995), n = unit(v), x = (a * a - b * b + l * l) / (2 * l), k = max(0, a * a - x * x).squareRoot()
-                    var pl = perp(pole[s][i], n); if len(pl) < 0.05 { pl = perp(V3(side[s] * 0.5, -1, -0.3), n) }
-                    let U = n * x + unit(pl) * k, Wp = A + n * l, fd = unit(n * l - U)
-                    // قاعدة ثابتة من الساعد والانثناء، ثم نصف لفة الكف تروح للساعد
-                    let hq = frame(unit(u0), unit(f0), side[s]), gu = frame(unit(U), fd, side[s]) , qu = Quat(from: unit(u0), to: unit(U))
-                    let full = gu * hq.inverse; let extra = (full * qu.inverse), bend = min(1, len(cross(unit(U), fd)) * 1.6)
-                    let uq = (Quat(axis: unit(U), angle: extra.twist(about: unit(U)) * 0.6 * bend) * qu).normalized
-                    let fq0 = Quat(from: uq.act(unit(f0)), to: fd) * uq, tw = (h.rot * fq0.inverse).twist(about: fd)
-                    let fq = (Quat(axis: fd, angle: tw * 0.55) * fq0).normalized
+                    let d = Self.S[s], h = hand[s][i], m = arms[s][i], f0 = P0[ix[d + "Hand"]!] - P0[ix[d + "Forearm"]!], fd = m.fd, Wp = m.W
+                    let uq = (Quat(axis: m.U, angle: upper[s][i]) * m.qu).normalized
+                    let fq = (Quat(axis: fd, angle: fore[s][i] * 0.55) * (Quat(from: uq.act(unit(f0)), to: fd) * uq)).normalized
                     G[d + "Shoulder"] = cq; G[d + "UpperArm"] = uq; G[d + "Forearm"] = fq; G[d + "Hand"] = h.rot
                     for (k, f) in Self.F.enumerated() { let q = h.finger(solver[s].model, k); G[d + f + "1"] = h.rot * q.0; G[d + f + "2"] = h.rot * q.1; G[d + f + "3"] = h.rot * q.2 }
                     pts[s].append(spheres(s, Wp, fd, G))
@@ -203,12 +216,42 @@ nonisolated struct SignRetargeter {
             }
             if !opt.preventHandOverlap || pass == 3 { break }
             guard let d = separate(pts[0], pts[1]) else { break }
-            for i in 0..<N { wrist[0][i] -= d[i] * 0.5; wrist[1][i] += d[i] * 0.5 }
+            // المجموع محدود: اليدين المتلاصقة تبقى متلاصقة وما تبعد عن مكان الإشارة
+            for i in 0..<N {
+                var t = apart[i] + d[i]; let l = len(t); if l > opt.maxPush { t = t * (opt.maxPush / l) }
+                let e = t - apart[i]; apart[i] = t; wrist[0][i] -= e * 0.5; wrist[1][i] += e * 0.5
+            }
         }
         return SignClip(fps: src.fps, names: sk.names, rotations: frames, face: faceWeights(src))
     }
 
     // MARK: أدوات
+    /// إذا لفّت الكف أسرع من الممكن بين إطارين، نوزّع اللفة على الإطارات اللي حولها
+    private func soften(_ x: [Quat]) -> [Quat] {
+        var q = x; let n = q.count
+        for _ in 0..<10 {
+            guard let i = (1..<max(1, n)).filter({ (q[$0] * q[$0 - 1].inverse).angle > rad(38) }).max(by: { (q[$0] * q[$0 - 1].inverse).angle < (q[$1] * q[$1 - 1].inverse).angle }) else { break }
+            let a = max(0, i - 5), b = min(n - 1, i + 4), p = q
+            for k in a...b { q[k] = Quat.slerp(p[a], p[b], smooth(Float(k - a) / Float(b - a))) }
+        }
+        return q
+    }
+    /// يختار لكل زاوية الدورة الأنسب (−360، 0، +360) بحيث تبقى السلسلة متصلة وقريبة من الصفر
+    private func settle(_ x: [Float]) -> [Float] {
+        let K: [Float] = [-2 * .pi, 0, 2 * .pi]; var cost = [[Float]](), back = [[Int]]()
+        for i in x.indices {
+            var c = [Float](), b = [Int]()
+            for k in 0..<3 {
+                let v = x[i] + K[k], own = 0.03 * v * v; if i == 0 { c.append(own); b.append(0); continue }
+                var m = Float.infinity, mj = 0; for j in 0..<3 { let d = v - x[i - 1] - K[j], q = cost[i - 1][j] + d * d; if q < m { m = q; mj = j } }
+                c.append(m + own); b.append(mj)
+            }
+            cost.append(c); back.append(b)
+        }
+        guard var k = cost.last?.indices.min(by: { cost.last![$0] < cost.last![$1] }) else { return x }
+        var o = x; for i in stride(from: x.count - 1, through: 0, by: -1) { o[i] = x[i] + K[k]; k = back[i][k] }
+        return o
+    }
     /// يد مفتوحة مرتاحة باتجاه نقاط الكف الثلاث في هيكل الجسم (خنصر 17، سبابة 19، إبهام 21)
     private func estimate(_ s: Int, _ p: [[Float]]?, _ c: HandContext) -> HandPose {
         var h = HandPose(), f = c.fore, t = c.thumbNeutral; let m = solver[s].model; h.a = HandPose.relaxed.map { $0 * 0.6 }

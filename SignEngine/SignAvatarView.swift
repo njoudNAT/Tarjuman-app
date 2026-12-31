@@ -1,7 +1,4 @@
-// SignAvatarView.swift — يعرض نورة في SwiftUI ويشغّل عليها ناتج الموديل
-// الربط مع PlayerViewModel: loadSequence / play / pause / restart / seek / setSpeed مثل AvatarController
-// يحتاج iOS 18 أو macOS 15 (تعابير الوجه في RealityKit)
-// SignAvatarView.swift — يعرض نورة في SwiftUI ويشغّل عليها ناتج الموديل
+// SignAvatarView.swift — يعرض نورة وفهد في SwiftUI ويشغّل عليهم ناتج الموديل
 // الربط مع PlayerViewModel: loadSequence / play / pause / restart / seek / setSpeed مثل AvatarController
 // يحتاج iOS 18 أو macOS 15 (تعابير الوجه في RealityKit)
 import Foundation
@@ -21,17 +18,22 @@ final class SignAvatarPlayer: ObservableObject {
     var onProgress: ((Double) -> Void)?
     var onEnded: (() -> Void)?
     var onStarted: (() -> Void)?
+    private let avatar: String, options: SignRetargeter.Options
     private static var signs: [String: SignClip] = [:]      // الإشارة تنحسب مرة وحدة فقط
     private var ids: [String] = [], movie: SignClip?, idle: SignClip?, starts: [Int] = [], step = -1, speed = 1.0, wantsPlay = false, sinceReport = 0.0
     private var stopAt: Int?, wantsRange: (Int, Int)?        // إعادة كلمة وحدة
 
     let root = Entity()
+    /// "Noura" أو "Fahd": اسم ملف USDZ داخل التطبيق
+    init(avatar: String = "Noura") {
+        self.avatar = avatar; var o = SignRetargeter.Options(); o.body = avatar == "Fahd" ? .fahd : .noura; options = o
+    }
+    private func key(_ id: String) -> String { avatar + "/" + id }
     private struct Part { let model: ModelEntity; let joints: [Int]; let face: [[(slot: Int, name: String)]] }
     private var parts: [Part] = [], skeleton: SignSkeleton?, clip: SignClip?, time = 0.0, cache: [Data: SignClip] = [:]
     private let camera = PerspectiveCamera()
 
-    /// avatar: اسم ملف USDZ داخل التطبيق
-    func load(avatar: String = "Noura") async {
+    func load() async {
         guard skeleton == nil else { return }
         do {
             let e = try await Entity(named: avatar, in: .main)
@@ -46,7 +48,7 @@ final class SignAvatarPlayer: ObservableObject {
                      face: m.blendWeightNames.map { set in set.enumerated().map { (slot: $0.offset, name: Self.leaf($0.element)) } })
             }
             skeleton = sk; root.addChild(e)
-            idle = try SignRetargeter(skeleton: sk).idle(); clip = idle; apply(0, 0, 0); isReady = true
+            idle = try SignRetargeter(skeleton: sk, options: options).idle(); clip = idle; apply(0, 0, 0); isReady = true
             if !ids.isEmpty { await prepare() }
         } catch { message = "تعذر تحميل \(avatar): \(error.localizedDescription)" }
     }
@@ -58,10 +60,11 @@ final class SignAvatarPlayer: ObservableObject {
         if let c = cache[data] { start(c); return }
         isPreparing = true; defer { isPreparing = false }
         do {
+            let opt = options
             // الحساب برا الخيط الرئيسي عشان الشاشة ما تعلّق
             let c = try await Task.detached(priority: .userInitiated) { () throws -> SignClip in
                 let pose = try JSONDecoder().decode(SignPose.self, from: data)
-                return try SignRetargeter(skeleton: sk).retarget(pose)
+                return try SignRetargeter(skeleton: sk, options: opt).retarget(pose)
             }.value
             if cache.count > 20 { cache.removeAll() }
             cache[data] = c; start(c)
@@ -84,13 +87,13 @@ final class SignAvatarPlayer: ObservableObject {
     }
     private func prepare() async {
         guard let sk = skeleton, !ids.isEmpty, !isPreparing else { return }
-        let list = ids, need = Array(Set(list)).filter { Self.signs[$0] == nil }
+        let list = ids, need = Array(Set(list)).filter { Self.signs[key($0)] == nil }, opt = options
         isPreparing = true; message = nil
         do {
             let made = try await Task.detached(priority: .userInitiated) { () throws -> [String: SignClip] in
-                var o: [String: SignClip] = [:]; for id in need { o[id] = try SignFile.clip(id, sk) }; return o
+                var o: [String: SignClip] = [:]; for id in need { o[id] = try SignFile.clip(id, sk, opt) }; return o
             }.value
-            Self.signs.merge(made) { $1 }
+            for (id, c) in made { Self.signs[key(id)] = c }
         } catch { isPreparing = false; wantsPlay = false; message = "تعذر تجهيز الإشارة: \(error.localizedDescription)"; return }
         isPreparing = false
         if list != ids { await prepare(); return }              // تغيّرت الجملة أثناء التجهيز
@@ -100,7 +103,7 @@ final class SignAvatarPlayer: ObservableObject {
     private func assemble(_ list: [String]) {
         var parts: [SignClip] = []
         if let r = idle { parts.append(r) }
-        for id in list { if let c = Self.signs[id] { parts.append(c) } }
+        for id in list { if let c = Self.signs[key(id)] { parts.append(c) } }
         if let r = idle { parts.append(r) }
         let joined = SignFile.join(parts)
         movie = joined.0; starts = joined.1
@@ -167,7 +170,7 @@ final class SignAvatarPlayer: ObservableObject {
     /// نبعد الكاميرا في الشاشات الطويلة عشان الذراعين ما تنقص
     func frame(_ size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
-        let d = max(2.7, 0.88 / (0.425 * Float(size.width / size.height)))
+        let d = max(2.7, (avatar == "Fahd" ? 0.98 : 0.88) / (0.425 * Float(size.width / size.height)))
         camera.look(at: [0, 0.42, 0], from: [0, 0.45, d], relativeTo: nil)
     }
     func addCamera(to parent: Entity) { camera.camera.fieldOfViewInDegrees = 24; if camera.parent == nil { parent.addChild(camera) } }
@@ -185,6 +188,16 @@ nonisolated enum SignFile {
         let fps: Double?, w: Double?, h: Double?
         let f: [[[Double]?]]?          // الصيغة المختصرة: [جسم، يسار، يمين، عمق] × 1000
         let frames: [Full]?
+        let exact: Bool?, nudge: [Nudge]?
+    }
+    /// ["Left", من, إلى, x, y, z]
+    nonisolated private struct Nudge: Decodable {
+        var side = "", v: [Double] = []
+        init(from d: Decoder) throws { var c = try d.unkeyedContainer(); side = try c.decode(String.self); while !c.isAtEnd { v.append(try c.decode(Double.self)) } }
+        func weight(_ i: Int) -> Float {
+            func s(_ a: Double, _ b: Double) -> Double { let t = min(1, max(0, (Double(i) - a) / (b - a))); return t * t * (3 - 2 * t) }
+            return v.count > 3 ? Float(s(v[0] - 6, v[0]) * (1 - s(v[1], v[1] + 6))) : 0
+        }
     }
     nonisolated struct Missing: LocalizedError { let id: String; var errorDescription: String? { "ما لقيت ملف الإشارة \(id)" } }
 
@@ -195,17 +208,16 @@ nonisolated enum SignFile {
         }
         return Bundle.main.url(forResource: id, withExtension: "json")
     }
-    static func clip(_ id: String, _ sk: SignSkeleton) throws -> SignClip {
+    static func clip(_ id: String, _ sk: SignSkeleton, _ opt: SignRetargeter.Options = .init()) throws -> SignClip {
         guard let u = url(id) else { throw Missing(id: id) }
-        return try SignRetargeter(skeleton: sk).retarget(pose(Data(contentsOf: u)))
+        return try SignRetargeter(skeleton: sk, options: opt).retarget(pose(Data(contentsOf: u)))
     }
     /// يرجّع الإشارة بنسبة صحيحة و25 إطار بالثانية وبدون وقفة الراحة في البداية والنهاية
     static func pose(_ data: Data) throws -> SignPose {
         let r = try JSONDecoder().decode(Raw.self, from: data); var fr: [SignPose.Frame] = []
         func pts(_ a: [Double]?, _ n: Int, _ k: Double) -> [[Float]]? {
             guard let a = a, a.count >= n else { return nil }
-            // نحتفظ بعمق نقاط اليد (x y z) لأنه اللي يفرّق بين أصابع ماشية بالعرض وأصابع متجهة للأمام
-            return stride(from: 0, to: a.count - n + 1, by: n).map { [Float(a[$0] / 1000), Float(a[$0 + 1] / 1000 * k), n >= 3 ? Float(a[$0 + 2] / 1000) : 0] }
+            return stride(from: 0, to: a.count - n + 1, by: n).map { [Float(a[$0] / 1000), Float(a[$0 + 1] / 1000 * k), n > 2 ? Float(a[$0 + 2] / 1000) : 0] }
         }
         if let f = r.f {
             let k = (r.h ?? 1) / max(r.w ?? 1, 1e-6)
@@ -221,21 +233,30 @@ nonisolated enum SignFile {
                 return SignPose.Frame(pose: sq(g.pose), face: sq(g.face), lh: sq(g.lh), rh: sq(g.rh))
             }
         }
+        var nd = fr.indices.map { i -> SignNudge in
+            var o = SignNudge()
+            for n in r.nudge ?? [] {
+                let t = n.weight(i); if t == 0 { continue }
+                let d = V3(Float(n.v[2]), Float(n.v[3]), n.v.count > 4 ? Float(n.v[4]) : 0) * t
+                if n.side == "Left" { o.left += d } else if n.side == "Right" { o.right += d } else if n.side == "Head" { o.head += d.x }
+            }
+            return o
+        }
         let fps = r.fps ?? 25
         if abs(fps - 25) >= 0.5, !fr.isEmpty {
-            let n = max(1, Int((Double(fr.count) * 25 / fps).rounded())), old = fr
-            fr = (0..<n).map { old[min(old.count - 1, Int((Double($0) * fps / 25).rounded()))] }
+            let n = max(1, Int((Double(fr.count) * 25 / fps).rounded())), pick = (0..<n).map { min(fr.count - 1, Int((Double($0) * fps / 25).rounded())) }
+            fr = pick.map { [fr] in fr[$0] }; nd = pick.map { [nd] in nd[$0] }
         }
-        return SignPose(fps: 25, text: nil, frames: trim(fr))
+        let keep = trim(fr); return SignPose(fps: 25, text: nil, frames: Array(fr[keep]), exact: r.exact ?? false, nudges: Array(nd[keep]))
     }
-    private static func trim(_ fr: [SignPose.Frame]) -> [SignPose.Frame] {
+    private static func trim(_ fr: [SignPose.Frame]) -> Range<Int> {
         func active(_ f: SignPose.Frame) -> Bool {
             guard let p = f.pose, p.count > 24 else { return false }
             let hip = (p[23][1] + p[24][1]) / 2, sw = hypot(p[11][0] - p[12][0], p[11][1] - p[12][1]), t = max(0.6 * sw, hip - (p[11][1] + p[12][1]) / 2)
             return min(p[15][1], p[16][1]) < hip - 0.5 * t
         }
-        guard fr.count >= 20, let a = fr.firstIndex(where: active), let b = fr.lastIndex(where: active), b - a >= 8 else { return fr }
-        return Array(fr[max(0, a - 2)...min(fr.count - 1, b + 2)])
+        guard fr.count >= 20, let a = fr.firstIndex(where: active), let b = fr.lastIndex(where: active), b - a >= 8 else { return 0..<fr.count }
+        return max(0, a - 2)..<min(fr.count, b + 3)
     }
     /// يلصق الإشارات ورا بعض مع انتقال ناعم، ويرجّع بداية كل إشارة
     static func join(_ c: [SignClip], blend: Int = 7) -> (SignClip, [Int]) {

@@ -51,13 +51,8 @@ struct PlayerView: View {
                 }
             }
 
-            Group {
-                if avatarImage == "fahd" {
-                    AvatarView(controller: viewModel.avatar)
-                } else {
-                    NouraSignView(player: viewModel.noura)
-                }
-            }
+            NouraSignView(player: avatarImage == "fahd" ? viewModel.fahd : viewModel.noura)
+                .id(avatarImage)
                 .background(Color.appAvatarBackground)
                 .frame(
                     minWidth: 0,
