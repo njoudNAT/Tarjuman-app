@@ -38,6 +38,7 @@ final class SignAvatarPlayer: ObservableObject {
         do {
             let e = try await Entity(named: avatar, in: .main)
             var models: [ModelEntity] = []; collect(e, &models)
+            showInnerSide(of: models)
             guard let main = models.first(where: { !$0.jointNames.isEmpty }) else { message = "ملف \(avatar) ما فيه هيكل عظمي"; return }
             // أسماء العظام في RealityKit مسارات كاملة مثل Hips/Spine/Chest
             let paths = main.jointNames, rest = main.jointTransforms
@@ -175,6 +176,17 @@ final class SignAvatarPlayer: ObservableObject {
     }
     func addCamera(to parent: Entity) { camera.camera.fieldOfViewInDegrees = 24; if camera.parent == nil { parent.addChild(camera) } }
 
+    /// الشماغ طبقة قماش وحدة: الملف يخفي وجهها الداخلي فيبان الثوب الأبيض من وراه. نرسمه من الجهتين
+    private func showInnerSide(of models: [ModelEntity]) {
+        for m in models {
+            guard var model = m.model else { continue }
+            model.materials = model.materials.map { mat in
+                guard var p = mat as? PhysicallyBasedMaterial, (mat.name ?? "").localizedCaseInsensitiveContains("Shemagh") else { return mat }
+                p.faceCulling = .none; return p
+            }
+            m.model = model
+        }
+    }
     private func collect(_ e: Entity, _ out: inout [ModelEntity]) { if let m = e as? ModelEntity { out.append(m) }; for c in e.children { collect(c, &out) } }
     private static func leaf(_ p: String) -> String { p.split(separator: "/").last.map(String.init) ?? p }
     private static func parent(_ p: String) -> String { p.split(separator: "/").dropLast().joined(separator: "/") }

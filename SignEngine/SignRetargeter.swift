@@ -120,7 +120,12 @@ nonisolated struct SignRetargeter {
             for i in 0...N {
                 let up = i < N && (B[i][15 + s].y - B[i][11 + s].y) / sws[i] > -0.95
                 if up && a0 == nil { a0 = i }
-                if !up, let a = a0 { if i - a >= opt.armRun { for k in max(0, a - 4)..<min(N, i + 4) { arm[k] = true; on[k] = 1 } }; a0 = nil }
+                if !up, let a = a0 {
+                    // إذا اليد برا الصورة يخمّن MediaPipe مكان الرسغ عشوائياً فيطلع الساعد منكمش: هذي مو حركة حقيقية
+                    let fore = percentile((a..<i).map { len(B[$0][15 + s] - B[$0][13 + s]) / (sws[$0] * armF[s]) }, 0.5)
+                    if i - a >= opt.armRun && fore >= 0.35 { for k in max(0, a - 4)..<min(N, i + 4) { arm[k] = true; on[k] = 1 } }
+                    a0 = nil
+                }
             }
             // عمق اليد يتبع طول الذراع مو عرض الكتف
             let P = { (n: String) in P0[ix[Self.S[s] + n]!] }, reach = min(SW, (len(P("Forearm") - P("UpperArm")) + len(P("Hand") - P("Forearm"))) / 1.6)
@@ -150,6 +155,21 @@ nonisolated struct SignRetargeter {
                     let handScale = src.exact ? max(len(v[9]), 1e-4) : handRatio * sws[i]; return v.map { $0 / handScale } }
                 var hs = solver[s]; hs.depth = src.exact
                 let sol = hs.solveRun(obs, id.map { ctx[$0] }); for (k, i) in id.enumerated() { hp[i] = sol[k] }
+                // القبضة: إذا كانت متجهة للكاميرا الأصابع تختفي ورا ظهر اليد وMediaPipe يقرأها نص مفتوحة،
+                // فالحل ثنائي الأبعاد يطلع قبضة رخوة. انثناء الإصبع الحقيقي (3D) يبين القبضة بوضوح، فنكمّلها
+                let curl = (0..<4).map { k in gaussian(id.map { Self.curl(raw[s][$0]!, 5 + k * 4) }, 1.5) }
+                for (n, i) in id.enumerated() {
+                    guard var h = hp[i] else { continue }
+                    // قبضة كاملة من 0.45 وأقل، ولا تغيير من 0.62 وفوق عشان الأصابع المحنية (شكل C أو المخلب) تبقى مثل ما هي
+                    var ts = (0..<4).map { smooth((0.62 - curl[$0][n]) / 0.17) }
+                    // السبابة أقل نقطة دقيقة في القبضة: إذا باقي الأصابع مقبوضة وهي مو ممدودة فهي مقبوضة معها
+                    ts[0] = max(ts[0], min(ts[1], ts[2], ts[3]) * smooth((0.78 - curl[0][n]) / 0.2))
+                    for k in 0..<4 {
+                        let t = ts[k], j = 4 + k * 3; guard t > 0 else { continue }
+                        h.a[j] += max(0, 1.50 - h.a[j]) * t; h.a[j + 2] += max(0, 1.70 - h.a[j + 2]) * t; h.a[j + 1] *= 1 - t
+                    }
+                    hp[i] = h
+                }
             }
             let seen = (0..<N).filter { hp[$0] != nil }
             for i in 0..<N where arm[i] && hp[i] == nil && !seen.contains(where: { abs($0 - i) <= opt.bridge }) {
@@ -261,6 +281,12 @@ nonisolated struct SignRetargeter {
         }
         t = perp(t, f); if len(t) < 0.05 { t = perp(V3(0, 1, 0.3), f) }; let x = unit(t), mr = unit(perp(m.r, m.f))
         h.rot = Quat(x: x, y: f, z: cross(x, f)) * Quat(x: mr, y: m.f, z: cross(mr, m.f)).inverse; return h
+    }
+    /// مسافة طرف الإصبع عن مفصله الأول ÷ طول الإصبع كامل: 1 ممدود، وحوالي 0.4 أو أقل مقبوض. ما يتأثر بزاوية الكاميرا إذا فيه عمق
+    private static func curl(_ h: [[Float]], _ b: Int) -> Float {
+        let p = { (i: Int) in V3(h[i][0], h[i][1], h[i].count > 2 ? h[i][2] : 0) }
+        let full = len(p(b + 1) - p(b)) + len(p(b + 2) - p(b + 1)) + len(p(b + 3) - p(b + 2))
+        return full > 1e-6 ? len(p(b + 3) - p(b)) / full : 1
     }
     private func smooth(_ t: Float) -> Float { let x = clampf(t, 0, 1); return x * x * (3 - 2 * x) }
     private func mix(_ a: HandPose, _ b: HandPose, _ t: Float) -> HandPose { var o = a; o.rot = Quat.slerp(a.rot, b.rot, t); for i in 0..<16 { o.a[i] = a.a[i] + (b.a[i] - a.a[i]) * t }; return o }
